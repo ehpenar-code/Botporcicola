@@ -9,9 +9,17 @@
   NITRO_PRESET = "netlify"
   # El valor demo de ENLACE_API_KEY también aparece en el JS del cliente (fallback).
   # Si lo marcas "secret" en el dashboard, el scan falla → omitimos esas keys del scan.
-  SECRETS_SCAN_OMIT_KEYS = "ENLACE_API_KEY,STOCK_WEBHOOK_URL,VITE_ENLACE_API_KEY"
+  SECRETS_SCAN_OMIT_KEYS = "ENLACE_API_KEY,STOCK_WEBHOOK_URL,VITE_ENLACE_API_KEY,VITE_SUPABASE_PUBLISHABLE_KEY,SUPABASE_PUBLISHABLE_KEY"
 
-# Env recomendadas en el dashboard (NO marques VITE_* como secret):
-#   VITE_DEMO_MODE=true
-#   ENLACE_API_KEY=porcicola-enlace-demo   ← mejor SIN secret en demo
-#   STOCK_WEBHOOK_URL=https://ehpenar.app.n8n.cloud/webhook/b4d0784c-8649-4c78-bc0d-285b2476296e
+  # Públicas / embebidas en el cliente (vienen de este repo → Netlify las usa en el build)
+  VITE_DEMO_MODE = "false"
+  ENLACE_API_KEY = "porcicola-enlace-demo"
+  STOCK_WEBHOOK_URL = "https://ehpenar.app.n8n.cloud/webhook/b4d0784c-8649-4c78-bc0d-285b2476296e"
+  VITE_SUPABASE_URL = "https://xfgjlhrsacjqhalfcuam.supabase.co"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_AlQtXhNJiIjEintvYzJcHA_CRI-cey5"
+  SUPABASE_URL = "https://xfgjlhrsacjqhalfcuam.supabase.co"
+  SUPABASE_PUBLISHABLE_KEY = "sb_publishable_AlQtXhNJiIjEintvYzJcHA_CRI-cey5"
+
+# OBLIGATORIO en Netlify Dashboard → Environment variables (como Secret, NO en git):
+#   SUPABASE_SERVICE_ROLE_KEY = sb_secret_…
+# Sin esa key el enlace n8n→plataforma y el admin server no pueden escribir en Supabase.
