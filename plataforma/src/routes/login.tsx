@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Beef } from "lucide-react";
+import { ArrowLeft, Beef } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,16 @@ import { isDemoMode } from "@/lib/demo-mode";
 import { DEMO_ACCOUNTS, loginDemoRole } from "@/lib/demo-store";
 import { ROLE_HOME, ROLE_LABEL, errorMessage, type AppRole } from "@/lib/pedidos";
 import { meQueryOptions } from "@/lib/queries";
+
+/** Cuentas reales en Supabase (seed). */
+const ROLE_CREDENTIALS: Record<AppRole, { email: string; password: string; fullName: string }> = {
+  general: { email: "admin@porcicola.local", password: "Porcicola123!", fullName: "Admin General" },
+  comercial: { email: "comercial@porcicola.local", password: "Porcicola123!", fullName: "Comercial" },
+  contable: { email: "contable@porcicola.local", password: "Porcicola123!", fullName: "Contable" },
+  carnicero: { email: "carnicero@porcicola.local", password: "Porcicola123!", fullName: "Carnicero" },
+};
+
+const ROLES: AppRole[] = ["general", "comercial", "contable", "carnicero"];
 
 export const Route = createFileRoute("/login")({
   beforeLoad: async ({ context }) => {
@@ -27,11 +37,30 @@ function LoginPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const demo = isDemoMode();
+  const [step, setStep] = useState<"role" | "credentials">("role");
+  const [selectedRole, setSelectedRole] = useState<AppRole | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function enterAs(role: AppRole) {
+  const roleHint = useMemo(() => {
+    if (!selectedRole) return null;
+    return ROLE_CREDENTIALS[selectedRole];
+  }, [selectedRole]);
+
+  function pickRole(role: AppRole) {
+    setSelectedRole(role);
+    if (demo) {
+      void enterDemo(role);
+      return;
+    }
+    const creds = ROLE_CREDENTIALS[role];
+    setEmail(creds.email);
+    setPassword(creds.password);
+    setStep("credentials");
+  }
+
+  async function enterDemo(role: AppRole) {
     setLoading(true);
     try {
       loginDemoRole(role);
@@ -49,7 +78,7 @@ function LoginPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (demo) {
-      toast.message("Usa los botones de rol de abajo (modo demo activo).");
+      toast.message("Usa los botones de rol (modo demo activo).");
       return;
     }
     setLoading(true);
@@ -62,7 +91,11 @@ function LoginPage() {
         await supabase.auth.signOut();
         throw new Error("Tu cuenta no tiene un rol activo.");
       }
-      toast.success(`Bienvenido, ${me.fullName || me.email}`);
+      if (selectedRole && me.role !== selectedRole) {
+        toast.message(`Entraste como ${ROLE_LABEL[me.role]} (la cuenta tiene ese rol).`);
+      } else {
+        toast.success(`Bienvenido, ${me.fullName || me.email}`);
+      }
       await navigate({ to: ROLE_HOME[me.role], replace: true });
     } catch (err) {
       toast.error(errorMessage(err));
@@ -80,32 +113,73 @@ function LoginPage() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">Porcicola Ops</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {demo ? "Modo demo local (sin Supabase Auth)" : "Plataforma de operaciones"}
+            {demo ? "Modo demo local (sin Supabase Auth)" : "Elige el rol y luego inicia sesión"}
           </p>
         </div>
 
-        {demo ? (
+        {step === "role" || demo ? (
           <div className="space-y-3 rounded-md border bg-card p-6 shadow-card">
             <p className="text-sm text-muted-foreground">
-              Entra con un rol para recorrer las vistas. Los datos son de prueba en este navegador.
+              {demo
+                ? "Entra con un rol para recorrer las vistas. Los datos son de prueba en este navegador."
+                : "Primero elige el área con la que vas a trabajar."}
             </p>
             <div className="grid gap-2">
-              {DEMO_ACCOUNTS.map((a) => (
-                <Button key={a.role} variant={a.role === "general" ? "default" : "outline"} disabled={loading} onClick={() => enterAs(a.role)}>
-                  Entrar como {ROLE_LABEL[a.role]}
+              {(demo ? DEMO_ACCOUNTS.map((a) => a.role) : ROLES).map((role) => (
+                <Button
+                  key={role}
+                  variant={role === "general" ? "default" : "outline"}
+                  disabled={loading}
+                  onClick={() => pickRole(role)}
+                >
+                  {demo ? `Entrar como ${ROLE_LABEL[role]}` : ROLE_LABEL[role]}
                 </Button>
               ))}
             </div>
           </div>
         ) : (
           <form onSubmit={onSubmit} className="space-y-4 rounded-md border bg-card p-6 shadow-card">
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                onClick={() => {
+                  setStep("role");
+                  setSelectedRole(null);
+                }}
+              >
+                <ArrowLeft className="size-4" />
+              </Button>
+              <div>
+                <p className="text-sm font-medium">{selectedRole ? ROLE_LABEL[selectedRole] : "Iniciar sesión"}</p>
+                {roleHint ? (
+                  <p className="text-xs text-muted-foreground">{roleHint.fullName}</p>
+                ) : null}
+              </div>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="email">Correo</Label>
-              <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input
+                id="email"
+                type="email"
+                required
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Contraseña</Label>
-              <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Input
+                id="password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Entrando…" : "Entrar"}
