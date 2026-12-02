@@ -500,6 +500,47 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      verificar_stock: {
+        Args: {
+          p_ajustes: Json
+          p_novedades?: string
+          p_pedido: string
+        }
+        Returns: {
+          archived_at: string | null
+          client_notified_at: string | null
+          cliente_barrio: string | null
+          cliente_cedula: string | null
+          cliente_chat_id: string | null
+          cliente_ciudad: string | null
+          cliente_direccion: string | null
+          cliente_nombre: string
+          cliente_telefono: string | null
+          codigo: string
+          created_at: string
+          id: string
+          monto_estimado: number
+          monto_pagado: number | null
+          notas_comercial: string | null
+          notas_contable: string | null
+          novedades_carnicero: string | null
+          origen: Database["public"]["Enums"]["pedido_origen"]
+          payment_requested_at: string | null
+          prep_done_at: string | null
+          proof_received_at: string | null
+          released_at: string | null
+          status: Database["public"]["Enums"]["pedido_status"]
+          status_changed_at: string
+          updated_at: string
+          verified_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "pedidos"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       transicionar_pedido: {
         Args: {
           p_monto_pagado?: number

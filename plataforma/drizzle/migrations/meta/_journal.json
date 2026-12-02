@@ -15,6 +15,13 @@
       "when": 1795297727360,
       "tag": "0001_comprobantes_storage_y_fix_config",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1764691200000,
+      "tag": "0002_stock_verificado_y_sin_seed",
+      "breakpoints": true
     }
   ]
 }

@@ -2,9 +2,20 @@
 
 App web interna de la carnicería. Parte del monorepo [porcicola-Bot](https://github.com/ehpenar/porcicola-Bot).
 
-## Modo demo (actual)
+## Supabase (proyecto `porcicola Bot`)
 
-Sin Supabase Auth. En login elige el rol. Datos en `localStorage` (+ pedidos del bot sincronizados desde el servidor).
+Ref: `xfgjlhrsacjqhalfcuam` · URL: `https://xfgjlhrsacjqhalfcuam.supabase.co`
+
+1. Aplica el schema (SQL Editor o script):
+   - Archivo: `supabase/migrations/20261202120000_porcicola_ops.sql`
+   - O: `SUPABASE_ACCESS_TOKEN=sbp_… node scripts/apply-supabase-schema.mjs`
+   - O: `DATABASE_URL='postgresql://…' node scripts/apply-supabase-schema.mjs`
+2. Crea usuarios de rol: `node scripts/seed-supabase-users.mjs` (password `Porcicola123!`)
+3. En `.env` / Netlify: `VITE_DEMO_MODE=false` + URL/keys (ver `.env.example`).
+
+## Modo demo (opcional)
+
+Sin Auth: en login elige el rol. Datos en `localStorage` (+ pedidos del bot).
 
 ```sh
 cp .env.example .env
@@ -12,7 +23,7 @@ bun install   # o npm i / bun i
 bun run dev   # http://localhost:8080
 ```
 
-`VITE_DEMO_MODE=true` en `.env`. Pon `false` cuando conectes Auth real.
+`VITE_DEMO_MODE=true` solo si quieres demo local sin Supabase.
 
 ## Flujo de compra y verificaciones
 
@@ -50,9 +61,14 @@ Variables de entorno en Netlify (Project configuration → Environment variables
 
 | Key | Value | ¿Secret? |
 |-----|--------|----------|
-| `VITE_DEMO_MODE` | `true` | **No** |
+| `VITE_DEMO_MODE` | `false` | **No** |
 | `ENLACE_API_KEY` | `porcicola-enlace-demo` | **No** en demo (si es secret, Netlify falla el build) |
 | `STOCK_WEBHOOK_URL` | URL webhook n8n | **No** |
+| `VITE_SUPABASE_URL` | `https://xfgjlhrsacjqhalfcuam.supabase.co` | **No** |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | publishable key | **No** |
+| `SUPABASE_URL` | misma URL | **No** |
+| `SUPABASE_PUBLISHABLE_KEY` | publishable key | **No** |
+| `SUPABASE_SERVICE_ROLE_KEY` | secret key | **Sí** |
 
 Si ya las marcaste secret: quita el check “secret” o deja `SECRETS_SCAN_OMIT_KEYS` (ya está en `netlify.toml`). Borra `VITE_ENLACE_API_KEY` si existe.
 
@@ -95,4 +111,4 @@ Guía completa (nodo HTTP Request, curl, mapeo de campos):
 | Carnicero | `/carnicero` | Verifica stock → luego produce |
 | Contable | `/contable` | Cobra solo tras stock OK |
 
-Stack: React 19 · TanStack Start/Router/Query · Tailwind · shadcn/ui · (Supabase preparado, demo activo).
+Stack: React 19 · TanStack Start/Router/Query · Tailwind · shadcn/ui · Supabase.

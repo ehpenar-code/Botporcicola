@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
 import { isDemoMode } from "@/lib/demo-mode";
 import { demoVerificarStock } from "@/lib/demo-store";
 import { errorMessage, formatCantidad, type AppRole } from "@/lib/pedidos";
@@ -69,18 +70,28 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
           }
         }
       }
-      if (!isDemoMode()) {
-        throw new Error("Verificación de stock en modo Supabase pendiente de migración de enum");
+      if (isDemoMode()) {
+        demoVerificarStock(
+          pedido.id,
+          ajustes.map((a) => ({
+            linea_id: a.linea_id,
+            estado: a.estado,
+            cantidad_disponible: a.cantidad_disponible,
+          })),
+          novedades,
+        );
+      } else {
+        const { error } = await supabase.rpc("verificar_stock", {
+          p_pedido: pedido.id,
+          p_ajustes: ajustes.map((a) => ({
+            linea_id: a.linea_id,
+            estado: a.estado,
+            cantidad_disponible: a.cantidad_disponible,
+          })),
+          p_novedades: novedades,
+        });
+        if (error) throw error;
       }
-      const updated = demoVerificarStock(
-        pedido.id,
-        ajustes.map((a) => ({
-          linea_id: a.linea_id,
-          estado: a.estado,
-          cantidad_disponible: a.cantidad_disponible,
-        })),
-        novedades,
-      );
       // Aviso al cliente vía webhook n8n (servidor → evita CORS)
       const wh = await fetch("/api/enlace/aviso-stock", {
         method: "POST",
@@ -102,10 +113,9 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
       if (!wh.ok || !whJson.ok) {
         toast.warning(whJson.error || "Stock guardado, pero el aviso al cliente (webhook) falló");
       }
-      return updated;
     },
-    onSuccess: (updated) => {
-      queryClient.setQueryData(key, updated);
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: key });
       void queryClient.invalidateQueries({ queryKey: ["pedidos"] });
       toast.success("Stock verificado. Pedido enviado a Contable y aviso al cliente.");
     },
