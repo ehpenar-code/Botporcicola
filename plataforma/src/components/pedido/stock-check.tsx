@@ -10,6 +10,7 @@ import {
   errorMessage,
   formatCantidad,
   formatCOP,
+  formatQtyInput,
   PREFERENCIA_PESO_HINT,
   PREFERENCIA_PESO_LABEL,
   type AppRole,
@@ -35,7 +36,7 @@ function defaultRow(linea: PedidoLinea): RowState {
   return {
     linea_id: linea.id,
     estado: "ok",
-    cantidad_disponible: String(linea.cantidad),
+    cantidad_disponible: formatQtyInput(linea.cantidad, linea.unidad),
   };
 }
 
@@ -151,7 +152,7 @@ function CantidadRealPicker({
                   size="lg"
                   className="h-12 text-base font-semibold"
                   variant={active ? "default" : "outline"}
-                  onClick={() => onChange(String(n))}
+                  onClick={() => onChange(formatQtyInput(n, unidad))}
                 >
                   {formatCantidad(n, unidad)}
                 </Button>
@@ -425,9 +426,9 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
                                 estado: value,
                                 cantidad_disponible:
                                   value === "ok"
-                                    ? String(l.cantidad)
+                                    ? formatQtyInput(l.cantidad, l.unidad)
                                     : value === "no_disponible"
-                                      ? "0"
+                                      ? formatQtyInput(0, l.unidad)
                                       : r.estado === "cantidad_menor"
                                         ? r.cantidad_disponible
                                         : "",

@@ -30,6 +30,7 @@ import {
   type Evento,
   type Pedido,
   type PedidoLinea,
+  formatQtyInput,
 } from "@/lib/pedidos";
 import { getSignedComprobanteUrl, type PedidoDetail } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -139,8 +140,11 @@ export function ClientePanel({ pedido, editable, onEdit }: { pedido: Pedido; edi
 
 function CantidadRealInput({ linea }: { linea: PedidoLinea }) {
   const queryClient = useQueryClient();
-  const [value, setValue] = useState(linea.cantidad_real != null ? String(linea.cantidad_real) : "");
-  useEffect(() => setValue(linea.cantidad_real != null ? String(linea.cantidad_real) : ""), [linea.cantidad_real]);
+  const [value, setValue] = useState(linea.cantidad_real != null ? formatQtyInput(linea.cantidad_real, linea.unidad) : "");
+  useEffect(
+    () => setValue(linea.cantidad_real != null ? formatQtyInput(linea.cantidad_real, linea.unidad) : ""),
+    [linea.cantidad_real, linea.unidad],
+  );
   const m = useMutation({
     mutationFn: async (v: number | null) => {
       if (isDemoMode()) {
