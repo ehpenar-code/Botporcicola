@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { isDemoMode } from "@/lib/demo-mode";
-import { demoRegistrarComprobante, demoTransicionar } from "@/lib/demo-store";
+import { demoRegistrarComprobante, demoRegistrarIngreso, demoTransicionar } from "@/lib/demo-store";
 import { allowedTransitions, errorMessage, formatCOP, type AppRole, type Pedido, type PedidoStatus } from "@/lib/pedidos";
 import { configPagoQueryOptions, pedidoQueryOptions, type PedidoDetail } from "@/lib/queries";
 
@@ -39,7 +39,7 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
     label: "Confirmar disponibilidad",
     icon: <PackageCheck />,
     variant: "success",
-    successToast: "Stock verificado. Contable ya puede cobrar.",
+    successToast: "Stock OK. Pasa a Comercial para enviar el recibo al cliente.",
   },
   rechazar_pedido: {
     label: "Rechazar",
@@ -51,17 +51,17 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
   enviar_a_correccion: { label: "Enviar a corrección", icon: <RotateCcw />, variant: "outline", note: { label: "¿Qué hay que corregir?", required: true } },
   regresar_a_captura: { label: "Regresar a captura", icon: <Undo2 />, variant: "outline" },
   solicitar_pago: {
-    label: "Solicitar pago al cliente",
+    label: "Enviar recibo al cliente",
     icon: <Send />,
     variant: "default",
     showPaymentInfo: true,
     confirm: {
-      title: "Solicitar pago al cliente",
-      description: "Se enviará por WhatsApp el Nequi 3195658769, el monto y el QR de pago.",
+      title: "Enviar recibo de pago",
+      description: "Se enviará por WhatsApp el Nequi 3195658769, el monto del pedido y el QR para que el cliente pague.",
     },
-    successToast: "Instrucciones de pago enviadas al cliente",
+    successToast: "Recibo enviado al cliente por WhatsApp",
   },
-  devolver_a_comercial: { label: "Devolver a comercial", icon: <Undo2 />, variant: "outline", note: { label: "Nota para comercial", required: true } },
+  devolver_a_comercial: { label: "Devolver a ajuste", icon: <Undo2 />, variant: "outline", note: { label: "¿Qué hay que ajustar?", required: true } },
   cancelar_pedido: {
     label: "Cancelar pedido",
     icon: <Ban />,
@@ -69,14 +69,38 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
     note: { label: "Motivo de la cancelación", required: true },
     confirm: { title: "¿Cancelar el pedido?", description: "El pedido pasa al histórico como cancelado. Esta acción no se puede deshacer." },
   },
+  confirmar_pago_y_liberar: {
+    label: "Ya pagó — liberar a corte",
+    icon: <CircleDollarSign />,
+    variant: "success",
+    monto: true,
+    note: { label: "Nota (opcional)", required: false },
+    confirm: {
+      title: "¿Confirmar que el cliente ya pagó?",
+      description: "El pedido pasará al Carnicero para cortar y a Contable para registrar el ingreso.",
+    },
+    successToast: "Pago confirmado. Carnicero puede cortar; Contable puede registrar el ingreso.",
+  },
   validar_pago_y_liberar: {
     label: "Validar pago y liberar",
     icon: <CircleDollarSign />,
     variant: "success",
     monto: true,
     note: { label: "Nota (opcional)", required: false },
-    confirm: { title: "Validar pago y liberar a producción", description: "Confirma que el dinero está en la cuenta. El carnicero podrá empezar a trabajar y arranca el cronómetro." },
+    confirm: { title: "Validar pago y liberar a producción", description: "Confirma que el dinero está en la cuenta." },
     successToast: "Pago validado. Pedido liberado a producción.",
+  },
+  registrar_ingreso: {
+    label: "Registrar ingreso",
+    icon: <CircleDollarSign />,
+    variant: "default",
+    monto: true,
+    note: { label: "Nota / referencia (opcional)", required: false },
+    confirm: {
+      title: "Registrar ingreso contable",
+      description: "Deja constancia del ingreso del pago. No detiene el corte del Carnicero.",
+    },
+    successToast: "Ingreso registrado",
   },
   rechazar_comprobante: { label: "Rechazar comprobante", icon: <XCircle />, variant: "outline", note: { label: "Motivo (se pedirá un nuevo comprobante)", required: true } },
   marcar_listo_despacho: {
@@ -105,12 +129,11 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
 /** verificar_stock se hace en StockCheckPanel (listado de productos). */
 const HIDDEN = new Set(["marcar_comprobante_recibido", "notificar_cliente", "verificar_stock"]);
 
-export function actionsFor(role: AppRole | null, status: PedidoStatus): ActionDef[] {
+export function actionsFor(role: AppRole | null, status: PedidoStatus, detail?: PedidoDetail): ActionDef[] {
   const list: ActionDef[] = allowedTransitions(role, status)
     .filter((t) => !HIDDEN.has(t.accion))
     .map((t) => {
       const base = { id: t.accion, to: t.to, ...BY_ACCION[t.accion]! };
-      // Desde ajuste de stock: el botón debe dejar claro que vuelve al carnicero
       if (status === "en_correccion" && t.accion === "verificar_pedido") {
         return {
           ...base,
@@ -125,19 +148,31 @@ export function actionsFor(role: AppRole | null, status: PedidoStatus): ActionDe
       }
       return base;
     });
-  const canUpload = role === "general" || role === "contable";
+
+  const canUpload = role === "general" || role === "comercial" || role === "contable";
   if (canUpload && (status === "pago_solicitado" || status === "comprobante_recibido")) {
     list.unshift({
       id: "adjuntar",
       label: status === "pago_solicitado" ? "Adjuntar comprobante" : "Adjuntar otro comprobante",
       icon: <FileUp />,
-      variant: status === "pago_solicitado" ? "default" : "outline",
+      variant: "outline",
       upload: true,
       note: { label: "Nota (opcional)", required: false },
       successToast: "Comprobante registrado",
     });
   }
-  // Primary actions on the right
+
+  // Contable: registrar ingreso en pedidos ya pagados (sin cambiar el corte)
+  if (
+    (role === "general" || role === "contable") &&
+    ["liberado_produccion", "listo_despacho", "notificado_cliente"].includes(status)
+  ) {
+    const already = detail?.eventos.some((e) => e.accion === "registrar_ingreso");
+    if (!already) {
+      list.push({ id: "registrar_ingreso", ...BY_ACCION.registrar_ingreso });
+    }
+  }
+
   const order = (a: ActionDef) => (a.variant === "default" || a.variant === "success" ? 1 : 0);
   return list.sort((a, b) => order(a) - order(b));
 }
@@ -146,17 +181,20 @@ function readOnlyMessage(role: AppRole | null, status: PedidoStatus) {
   if (role === "carnicero" && status === "verificado_comercial")
     return "Usa el panel de disponibilidad arriba para marcar stock y confirmar.";
   if (role === "carnicero" && ["stock_verificado", "pago_solicitado", "comprobante_recibido"].includes(status))
-    return "Solo lectura — esperando que Contable valide el pago.";
-  if (role === "contable" && status === "verificado_comercial")
+    return "Solo lectura — esperando que Comercial confirme el pago del cliente.";
+  if (role === "contable" && ["stock_verificado", "pago_solicitado", "comprobante_recibido"].includes(status))
+    return "Comercial está cobrando este pedido. Cuando lo marque pagado, podrás registrar el ingreso.";
+  if (role === "comercial" && status === "verificado_comercial")
     return "Esperando que el Carnicero confirme disponibilidad de stock.";
-  if (status === "liberado_produccion") return "En producción con el carnicero.";
+  if (role === "carnicero" && status === "liberado_produccion")
+    return "Pedido pagado: puedes cortar y marcar listo para despacho.";
   if (["archivado", "rechazado", "cancelado"].includes(status)) return "Pedido cerrado. Solo lectura.";
   return "No hay acciones disponibles para tu rol en este estado.";
 }
 
 export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRole | null }) {
   const { pedido } = detail;
-  const actions = actionsFor(role, pedido.status);
+  const actions = actionsFor(role, pedido.status, detail);
   const [active, setActive] = useState<ActionDef | null>(null);
   const queryClient = useQueryClient();
   const key = pedidoQueryOptions(pedido.id).queryKey;
@@ -177,6 +215,19 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
           if (up.error) throw up.error;
         }
         const { error } = await supabase.rpc("registrar_comprobante", { p_pedido: pedido.id, p_file_path: path ?? "", p_nota: nota });
+        if (error) throw error;
+        return;
+      }
+      if (action.id === "registrar_ingreso") {
+        if (isDemoMode()) {
+          demoRegistrarIngreso(pedido.id, monto, nota, role);
+          return;
+        }
+        const { error } = await supabase.rpc("registrar_ingreso", {
+          p_pedido: pedido.id,
+          p_monto_pagado: monto,
+          p_nota: nota || null,
+        });
         if (error) throw error;
         return;
       }
@@ -235,7 +286,9 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
         ? pedido.status === "pago_solicitado"
           ? "comprobante_recibido"
           : undefined
-        : action.to;
+        : action.id === "registrar_ingreso"
+          ? undefined
+          : action.to;
       if (prev && nextStatus) {
         const now = new Date().toISOString();
         const patch: Partial<Pedido> = { status: nextStatus, status_changed_at: now };

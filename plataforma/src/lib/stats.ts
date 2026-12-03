@@ -41,7 +41,7 @@ export function computeKpis(
     capturadosHoy: pedidos.filter((p) => sameLocalDay(p.created_at, now)).length,
     porVerificar: count(["capturado"]),
     // en_correccion = ajuste por faltantes de stock (Comercial)
-    esperandoPago: count(["verificado_comercial", "pago_solicitado", "comprobante_recibido"]),
+    esperandoPago: count(["stock_verificado", "pago_solicitado", "comprobante_recibido"]),
     enProduccion: count(["liberado_produccion"]),
     archivadosHoy: pedidos.filter((p) => p.status === "archivado" && sameLocalDay(p.archived_at, now)).length,
     slaVerificacionMs: avg(pedidos.map((p) => diff(p.created_at, p.verified_at)).filter((x): x is number => x != null)),

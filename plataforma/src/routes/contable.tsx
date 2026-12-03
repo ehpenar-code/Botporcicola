@@ -8,10 +8,8 @@ import { QueueTabs } from "@/components/common/queue-tabs";
 import type { PedidoStatus } from "@/lib/pedidos";
 import { pedidosQueryOptions, requireRole } from "@/lib/queries";
 
-const COBRAR: PedidoStatus[] = ["stock_verificado"];
-const PAGO: PedidoStatus[] = ["pago_solicitado", "comprobante_recibido"];
-const PRODUCCION: PedidoStatus[] = ["liberado_produccion"];
-const CERRAR: PedidoStatus[] = ["listo_despacho", "notificado_cliente"];
+/** Pedidos ya pagados (liberados por Comercial): registrar el ingreso. */
+const INGRESOS: PedidoStatus[] = ["liberado_produccion", "listo_despacho", "notificado_cliente"];
 const PROCESADOS: PedidoStatus[] = ["archivado"];
 
 export const Route = createFileRoute("/contable")({
@@ -25,45 +23,29 @@ export const Route = createFileRoute("/contable")({
 
 function ContablePage() {
   const { me } = Route.useRouteContext();
-  const [tab, setTab] = useState("cobrar");
-  const all = [...COBRAR, ...PAGO, ...PRODUCCION, ...CERRAR, ...PROCESADOS] as PedidoStatus[];
+  const [tab, setTab] = useState("ingresos");
+  const all = [...INGRESOS, ...PROCESADOS] as PedidoStatus[];
   const q = useQuery(pedidosQueryOptions(all));
 
   const queues = useMemo(() => {
     const list = q.data ?? [];
     const filter = (statuses: PedidoStatus[]) => list.filter((p) => statuses.includes(p.status));
+    const ingresos = filter(INGRESOS);
+    // Sin evento registrar_ingreso aún → priorizar, pero mostramos todos los pagados activos
     return [
       {
-        value: "cobrar",
-        label: "Por revisar / cobrar",
-        count: filter(COBRAR).length,
-        hint: "Solo pedidos con stock ya confirmado por el Carnicero.",
-        content: <PedidosTable pedidos={filter(COBRAR)} emptyTitle="Nada por cobrar" emptyDescription="Cuando el Carnicero confirme disponibilidad, aparecerán aquí." />,
-      },
-      {
-        value: "pago",
-        label: "Esperando / validar pago",
-        count: filter(PAGO).length,
-        content: <PedidosTable pedidos={filter(PAGO)} emptyTitle="Sin pagos pendientes" />,
-      },
-      {
-        value: "prod",
-        label: "En producción",
-        count: filter(PRODUCCION).length,
-        hint: "Cronómetro desde que liberaste el pedido al carnicero.",
+        value: "ingresos",
+        label: "Pagados / registrar ingreso",
+        count: ingresos.length,
+        hint: "Comercial ya confirmó el pago. Registra el ingreso contable. El Carnicero puede estar cortando en paralelo.",
         content: (
           <PedidosTable
-            pedidos={filter(PRODUCCION)}
+            pedidos={ingresos}
+            emptyTitle="Nada por registrar"
+            emptyDescription="Cuando Comercial marque «Ya pagó», aparecerán aquí."
             timer="produccion"
-            emptyTitle="Nadie está cortando ahora"
           />
         ),
-      },
-      {
-        value: "cerrar",
-        label: "Por cerrar",
-        count: filter(CERRAR).length,
-        content: <PedidosTable pedidos={filter(CERRAR)} emptyTitle="Nada por cerrar" />,
       },
       {
         value: "procesados",
@@ -84,7 +66,7 @@ function ContablePage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Contable"
-        description="Revisas montos, solicitas y validas el pago, y liberas la producción."
+        description="Registras el ingreso de pedidos ya pagados y cierras el ciclo cuando el corte esté listo."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>
