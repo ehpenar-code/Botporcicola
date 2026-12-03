@@ -9,11 +9,13 @@ import { CrearPedidoDemoButton, CrearPedidoManualButton } from "@/components/ped
 import type { PedidoStatus } from "@/lib/pedidos";
 import { pedidosQueryOptions, requireRole } from "@/lib/queries";
 
-/** Aún pendientes de la verificación de Comercial. */
-const POR_VERIFICAR: PedidoStatus[] = ["capturado", "en_correccion"];
-/** Ya verificados por Comercial; esperan stock del Carnicero (no es "stock verificado"). */
+/** Nuevos pedidos del bot / captura. */
+const POR_VERIFICAR: PedidoStatus[] = ["capturado"];
+/** Carnicero reportó faltantes: contactar cliente, editar y reenviar. */
+const POR_AJUSTAR: PedidoStatus[] = ["en_correccion"];
+/** Ya verificados por Comercial; esperan stock del Carnicero. */
 const VERIFICADOS: PedidoStatus[] = ["verificado_comercial"];
-/** Avanzaron en el flujo (carnicero / contable / producción). */
+/** Avanzaron en el flujo (carnicero OK / contable / producción). */
 const EN_PROCESO: PedidoStatus[] = [
   "stock_verificado",
   "pago_solicitado",
@@ -36,13 +38,14 @@ export const Route = createFileRoute("/comercial")({
 function ComercialPage() {
   const { me } = Route.useRouteContext();
   const [tab, setTab] = useState("verificar");
-  const allStatuses = [...POR_VERIFICAR, ...VERIFICADOS, ...EN_PROCESO, ...HISTORICO] as PedidoStatus[];
+  const allStatuses = [...POR_VERIFICAR, ...POR_AJUSTAR, ...VERIFICADOS, ...EN_PROCESO, ...HISTORICO] as PedidoStatus[];
   const q = useQuery(pedidosQueryOptions(allStatuses));
 
   const queues = useMemo(() => {
     const list = q.data ?? [];
     const filter = (statuses: PedidoStatus[]) => list.filter((p) => statuses.includes(p.status));
     const verificar = filter(POR_VERIFICAR);
+    const ajustar = filter(POR_AJUSTAR);
     const verificados = filter(VERIFICADOS);
     const proceso = filter(EN_PROCESO);
     const historico = filter(HISTORICO);
@@ -60,6 +63,19 @@ function ComercialPage() {
         ),
       },
       {
+        value: "ajustar",
+        label: "Por ajustar",
+        count: ajustar.length,
+        hint: "Carnicero reportó faltantes. Contacta al cliente, edita el pedido y reenvíalo al Carnicero.",
+        content: (
+          <PedidosTable
+            pedidos={ajustar}
+            emptyTitle="Nada por ajustar"
+            emptyDescription="Cuando el Carnicero marque «hay menos» o «no hay», aparecerán aquí."
+          />
+        ),
+      },
+      {
         value: "verificados",
         label: "Verificados",
         count: verificados.length,
@@ -68,7 +84,7 @@ function ComercialPage() {
           <PedidosTable
             pedidos={verificados}
             emptyTitle="Ningún pedido verificado aún"
-            emptyDescription="Cuando pulses «Pedido verificado», aparecerán aquí."
+            emptyDescription="Cuando pulses «Pedido verificado» o «Reenviar a carnicero», aparecerán aquí."
           />
         ),
       },
@@ -91,7 +107,7 @@ function ComercialPage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Comercial"
-        description="Verifica la calidad de lo capturado. No cobras ni liberas producción."
+        description="Verifica lo capturado y ajusta pedidos con faltantes de stock. No cobras ni liberas producción."
         actions={
           <>
             <CrearPedidoDemoButton />

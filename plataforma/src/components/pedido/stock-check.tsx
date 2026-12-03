@@ -9,7 +9,6 @@ import { demoVerificarStock } from "@/lib/demo-store";
 import { errorMessage, formatCantidad, type AppRole } from "@/lib/pedidos";
 import { pedidoQueryOptions, type PedidoDetail } from "@/lib/queries";
 import {
-  buildMensajeStockCliente,
   buildNovedadesStock,
   sugerenciasCantidadMenor,
   type StockLineaAjuste,
@@ -157,8 +156,8 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
     [lineas, rows],
   );
 
-  const mensajePreview = buildMensajeStockCliente(pedido, ajustes);
   const novedades = buildNovedadesStock(ajustes);
+  const hayProblemas = ajustes.some((a) => a.estado !== "ok");
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -191,37 +190,23 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
         });
         if (error) throw error;
       }
-      // Aviso al cliente vía webhook n8n (servidor → evita CORS)
-      const wh = await fetch("/api/enlace/aviso-stock", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          pedido: {
-            id: pedido.id,
-            codigo: pedido.codigo,
-            cliente_nombre: pedido.cliente_nombre,
-            cliente_telefono: pedido.cliente_telefono,
-            // Si Chat WhatsApp está vacío en la UI, el server arma chatId desde el teléfono (319… → 57319…@c.us)
-            cliente_chat_id: pedido.cliente_chat_id,
-          },
-          ajustes,
-          mensaje: mensajePreview,
-        }),
-      });
-      const whJson = (await wh.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!wh.ok || !whJson.ok) {
-        toast.warning(whJson.error || "Stock guardado, pero el aviso al cliente (webhook) falló");
-      }
+      return { hayProblemas };
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: key });
       void queryClient.invalidateQueries({ queryKey: ["pedidos"] });
-      toast.success("Stock verificado. Pedido enviado a Contable y aviso al cliente.");
+      toast.success(
+        result.hayProblemas
+          ? "Novedades de stock enviadas a Comercial. Ellos contactan al cliente y ajustan el pedido."
+          : "Stock OK. Pedido enviado a Contable para cobro.",
+      );
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
 
-  if (!canEdit && pedido.status !== "stock_verificado" && !pedido.novedades_carnicero) return null;
+  if (!canEdit && pedido.status !== "stock_verificado" && pedido.status !== "en_correccion" && !pedido.novedades_carnicero) {
+    return null;
+  }
 
   if (!canEdit) {
     if (!pedido.novedades_carnicero && !lineas.some((l) => l.cantidad_real != null)) return null;
@@ -269,9 +254,14 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
         Verificar disponibilidad de stock
       </h3>
       <p className="mb-4 text-sm text-muted-foreground">
-        Marca qué productos no hay o de cuáles hay menos cantidad. Al confirmar, Contable verá el pedido y se avisará al
-        cliente por WhatsApp.
+        Marca qué productos no hay o de cuáles hay menos. Si todo está OK, pasa a Contable. Si hay faltantes, vuelve a
+        Comercial para que contacten al cliente y ajusten el pedido (sin WhatsApp automático).
       </p>
+      {hayProblemas ? (
+        <p className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-amber-950">
+          Hay novedades: al confirmar, el pedido irá a <strong>Comercial → Por ajustar</strong>.
+        </p>
+      ) : null}
       <div className="space-y-3">
         {lineas.map((l) => {
           const row = rows.find((r) => r.linea_id === l.id)!;

@@ -480,7 +480,9 @@ grant execute on function public.admin_set_active(uuid, boolean) to authenticate
 grant execute on function public.actualizar_config_pago(text, text) to authenticated;
 
 
--- ===== Verificar stock (Carnicero) =====
+-- Si el carnicero reporta faltantes, el pedido vuelve a Comercial (en_correccion)
+-- en lugar de avisar por WhatsApp. Todo OK sigue a stock_verificado (Contable).
+
 create or replace function public.verificar_stock(
   p_pedido uuid,
   p_ajustes jsonb,
@@ -496,6 +498,9 @@ declare
   v_estado text;
   v_qty numeric;
   v_novedades text := nullif(trim(coalesce(p_novedades, '')), '');
+  v_hay_problemas boolean := false;
+  v_to public.pedido_status;
+  v_accion text;
 begin
   if v_role is null or (v_role <> 'general' and v_role <> 'carnicero') then
     raise exception 'Solo el carnicero puede verificar stock' using errcode = '42501';
@@ -512,6 +517,9 @@ begin
     v_linea_id := (v_item->>'linea_id')::uuid;
     v_estado := coalesce(v_item->>'estado', 'ok');
     v_qty := coalesce((v_item->>'cantidad_disponible')::numeric, 0);
+    if v_estado <> 'ok' then
+      v_hay_problemas := true;
+    end if;
     if v_estado = 'ok' then
       update public.pedido_lineas l set cantidad_real = l.cantidad
       where l.id = v_linea_id and l.pedido_id = p_pedido;
@@ -525,23 +533,35 @@ begin
     end if;
   end loop;
 
+  if v_hay_problemas then
+    v_to := 'en_correccion';
+    v_accion := 'stock_con_novedades';
+  else
+    v_to := 'stock_verificado';
+    v_accion := 'verificar_stock';
+  end if;
+
   update public.pedidos set
-    monto_estimado = coalesce((
-      select sum(round(coalesce(l.cantidad_real, l.cantidad) * l.precio_unitario))
-      from public.pedido_lineas l where l.pedido_id = p_pedido
-    ), 0),
+    monto_estimado = case
+      when v_hay_problemas then monto_estimado
+      else coalesce((
+        select sum(round(coalesce(l.cantidad_real, l.cantidad) * l.precio_unitario))
+        from public.pedido_lineas l where l.pedido_id = p_pedido
+      ), 0)
+    end,
     novedades_carnicero = v_novedades,
-    status = 'stock_verificado',
+    status = v_to,
     status_changed_at = now(),
     updated_at = now()
   where id = p_pedido
   returning * into v_p;
 
   insert into public.pedido_eventos (pedido_id, actor_id, actor_role, accion, from_status, to_status, detalle)
-  values (p_pedido, auth.uid(), v_role, 'verificar_stock', v_from, 'stock_verificado', v_novedades);
+  values (p_pedido, auth.uid(), v_role, v_accion, v_from, v_to, v_novedades);
 
   return v_p;
 end $$;
+
 
 revoke execute on function public.verificar_stock(uuid, jsonb, text) from public, anon;
 grant execute on function public.verificar_stock(uuid, jsonb, text) to authenticated;

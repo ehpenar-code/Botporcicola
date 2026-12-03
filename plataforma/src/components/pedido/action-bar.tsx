@@ -108,7 +108,23 @@ const HIDDEN = new Set(["marcar_comprobante_recibido", "notificar_cliente", "ver
 export function actionsFor(role: AppRole | null, status: PedidoStatus): ActionDef[] {
   const list: ActionDef[] = allowedTransitions(role, status)
     .filter((t) => !HIDDEN.has(t.accion))
-    .map((t) => ({ id: t.accion, to: t.to, ...BY_ACCION[t.accion]! }));
+    .map((t) => {
+      const base = { id: t.accion, to: t.to, ...BY_ACCION[t.accion]! };
+      // Desde ajuste de stock: el botón debe dejar claro que vuelve al carnicero
+      if (status === "en_correccion" && t.accion === "verificar_pedido") {
+        return {
+          ...base,
+          label: "Reenviar a carnicero",
+          successToast: "Pedido actualizado. Vuelve al Carnicero para confirmar stock.",
+          confirm: {
+            title: "¿Reenviar a carnicero?",
+            description:
+              "Confirma que ya hablaste con el cliente y actualizaste cantidades o quitaste productos. El Carnicero volverá a verificar stock.",
+          },
+        };
+      }
+      return base;
+    });
   const canUpload = role === "general" || role === "contable";
   if (canUpload && (status === "pago_solicitado" || status === "comprobante_recibido")) {
     list.unshift({

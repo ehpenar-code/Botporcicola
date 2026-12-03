@@ -245,7 +245,15 @@ export function demoTransicionar(
   p.status = to;
   p.status_changed_at = ts;
   p.updated_at = ts;
-  if (to === "verificado_comercial") p.verified_at = ts;
+  if (to === "verificado_comercial") {
+    p.verified_at = ts;
+    // Reenvío a carnicero: limpia marcas de stock previas para re-verificar
+    if (from === "en_correccion") {
+      for (const l of data.lineas) {
+        if (l.pedido_id === pedidoId) l.cantidad_real = null;
+      }
+    }
+  }
   if (to === "pago_solicitado") p.payment_requested_at = ts;
   if (to === "comprobante_recibido") p.proof_received_at = ts;
   if (to === "liberado_produccion") {
@@ -445,7 +453,11 @@ export function demoActualizarCantidadReal(lineaId: string, cantidad: number | n
   writeData(data);
 }
 
-/** Carnicero confirma stock → stock_verificado + novedades + cantidad_real por línea. */
+/**
+ * Carnicero confirma stock:
+ * - Todo OK → stock_verificado (Contable)
+ * - Faltantes / menos → en_correccion (Comercial ajusta con el cliente; sin WhatsApp automático)
+ */
 export function demoVerificarStock(
   pedidoId: string,
   ajustes: Array<{ linea_id: string; estado: "ok" | "no_disponible" | "cantidad_menor"; cantidad_disponible: number }>,
@@ -466,19 +478,30 @@ export function demoVerificarStock(
     else if (a.estado === "no_disponible") linea.cantidad_real = 0;
     else linea.cantidad_real = a.cantidad_disponible;
   }
-  // Recalcular estimado con lo disponible
-  const lineasPedido = data.lineas.filter((l) => l.pedido_id === pedidoId);
-  p.monto_estimado = lineasPedido.reduce(
-    (sum, l) => sum + Math.round((l.cantidad_real ?? l.cantidad) * l.precio_unitario),
-    0,
-  );
+  const hayProblemas = ajustes.some((a) => a.estado !== "ok");
+  const to: PedidoStatus = hayProblemas ? "en_correccion" : "stock_verificado";
+  if (!hayProblemas) {
+    const lineasPedido = data.lineas.filter((l) => l.pedido_id === pedidoId);
+    p.monto_estimado = lineasPedido.reduce(
+      (sum, l) => sum + Math.round((l.cantidad_real ?? l.cantidad) * l.precio_unitario),
+      0,
+    );
+  }
   p.novedades_carnicero = novedades;
   const from = p.status;
   const ts = now();
-  p.status = "stock_verificado";
+  p.status = to;
   p.status_changed_at = ts;
   p.updated_at = ts;
-  pushEvent(data, pedidoId, auth, "verificar_stock", from, "stock_verificado", novedades);
+  pushEvent(
+    data,
+    pedidoId,
+    auth,
+    hayProblemas ? "stock_con_novedades" : "verificar_stock",
+    from,
+    to,
+    novedades,
+  );
   writeData(data);
   return getDemoPedidoDetail(pedidoId)!;
 }

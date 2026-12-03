@@ -81,6 +81,7 @@ export const ACCION_LABEL: Record<string, string> = {
   pedido_editado: "Pedido editado",
   verificar_pedido: "Pedido verificado",
   verificar_stock: "Verificar disponibilidad de stock",
+  stock_con_novedades: "Stock con novedades (vuelve a Comercial)",
   rechazar_pedido: "Pedido rechazado",
   enviar_a_correccion: "Enviado a corrección",
   regresar_a_captura: "Regresado a captura",

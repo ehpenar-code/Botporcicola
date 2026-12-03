@@ -39,7 +39,8 @@ export function computeKpis(
   const rejected = resolved.filter((c) => c.resultado === "rechazado").length;
   return {
     capturadosHoy: pedidos.filter((p) => sameLocalDay(p.created_at, now)).length,
-    porVerificar: count(["capturado", "en_correccion"]),
+    porVerificar: count(["capturado"]),
+    // en_correccion = ajuste por faltantes de stock (Comercial)
     esperandoPago: count(["verificado_comercial", "pago_solicitado", "comprobante_recibido"]),
     enProduccion: count(["liberado_produccion"]),
     archivadosHoy: pedidos.filter((p) => p.status === "archivado" && sameLocalDay(p.archived_at, now)).length,
