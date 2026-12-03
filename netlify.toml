@@ -6,6 +6,9 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # bun.lock es lockfileVersion 2 (Bun ≥1.4). Netlify default 1.3.x no lo lee
+  # y acaba resolviendo sin lock → choca con minimumReleaseAge de bunfig.toml.
+  BUN_VERSION = "1.4.4"
   NITRO_PRESET = "netlify"
   # El valor demo de ENLACE_API_KEY también aparece en el JS del cliente (fallback).
   # Si lo marcas "secret" en el dashboard, el scan falla → omitimos esas keys del scan.
