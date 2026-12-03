@@ -50,7 +50,7 @@ function CarniceroPage() {
         value: "espera",
         label: "Espera pago",
         count: filter(ESPERA_PAGO).length,
-        hint: "Stock OK; Comercial cobra por fuera de la app y luego marca el pago.",
+        hint: "Stock OK; Comercial envía el recibo y confirma el pago del cliente.",
         content: (
           <PedidosTable
             pedidos={filter(ESPERA_PAGO)}

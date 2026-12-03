@@ -33,7 +33,7 @@ Cliente (bot) → capturado
   → ② Carnicero confirma stock
        · Todo OK → stock_verificado → Comercial
        · Hay menos / no hay → en_correccion → Comercial ajusta y reenvía
-  → ③ Comercial genera recibo (cobro fuera de la app) → pago_solicitado
+  → ③ Comercial envía recibo (WhatsApp) → pago_solicitado
   → ④ Comercial marca «Ya pagó» → liberado_produccion
        · Carnicero corta
        · Contable registra el ingreso
@@ -44,7 +44,7 @@ Cliente (bot) → capturado
 |------|-----|-----------|
 | Datos del pedido | Comercial | `verificado_comercial` |
 | Stock | Carnicero | OK → Comercial cobra; faltantes → Comercial ajusta |
-| Recibo + pago | Comercial | genera recibo; cobra fuera; libera a corte |
+| Recibo + pago | Comercial | libera a corte |
 | Corte | Carnicero | `listo_despacho` |
 | Ingreso | Contable | registra ingreso contable |
 

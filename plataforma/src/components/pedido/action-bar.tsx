@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, Ban, CheckCircle2, CircleDollarSign, FileUp, Lock, Receipt, Send, Undo2, XCircle, PackageCheck, RotateCcw } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Archive, Ban, CheckCircle2, CircleDollarSign, FileUp, Lock, Send, Undo2, XCircle, PackageCheck, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button, type ButtonProps } from "@/components/ui/button";
@@ -8,11 +9,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ReciboPago } from "@/components/pedido/recibo-pago";
 import { isDemoMode } from "@/lib/demo-mode";
 import { demoRegistrarComprobante, demoRegistrarIngreso, demoTransicionar } from "@/lib/demo-store";
 import { allowedTransitions, errorMessage, formatCOP, type AppRole, type Pedido, type PedidoStatus } from "@/lib/pedidos";
-import { pedidoQueryOptions, type PedidoDetail } from "@/lib/queries";
+import { configPagoQueryOptions, pedidoQueryOptions, type PedidoDetail } from "@/lib/queries";
 
 type ActionDef = {
   id: string;
@@ -51,16 +51,15 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
   enviar_a_correccion: { label: "Enviar a corrección", icon: <RotateCcw />, variant: "outline", note: { label: "¿Qué hay que corregir?", required: true } },
   regresar_a_captura: { label: "Regresar a captura", icon: <Undo2 />, variant: "outline" },
   solicitar_pago: {
-    label: "Generar recibo / marcar enviado",
+    label: "Enviar recibo al cliente",
     icon: <Send />,
     variant: "default",
     showPaymentInfo: true,
     confirm: {
-      title: "Recibo de cobro",
-      description:
-        "Imprime, guarda PDF o captura el recibo y envíaselo al cliente por tus propios medios (WhatsApp, en persona, etc.). Luego confirma que ya se lo compartiste.",
+      title: "Enviar recibo de pago",
+      description: "Se enviará por WhatsApp el Nequi 3195658769, el monto del pedido y el QR para que el cliente pague.",
     },
-    successToast: "Recibo marcado como enviado. Esperando el pago del cliente.",
+    successToast: "Recibo enviado al cliente por WhatsApp",
   },
   devolver_a_comercial: { label: "Devolver a ajuste", icon: <Undo2 />, variant: "outline", note: { label: "¿Qué hay que ajustar?", required: true } },
   cancelar_pedido: {
@@ -78,8 +77,7 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
     note: { label: "Nota (opcional)", required: false },
     confirm: {
       title: "¿Confirmar que el cliente ya pagó?",
-      description:
-        "Confirma que ya recibiste el pago (transferencia, comprobante o efectivo) por fuera de la página. El pedido pasará al Carnicero para cortar y a Contable para registrar el ingreso.",
+      description: "El pedido pasará al Carnicero para cortar y a Contable para registrar el ingreso.",
     },
     successToast: "Pago confirmado. Carnicero puede cortar; Contable puede registrar el ingreso.",
   },
@@ -151,27 +149,11 @@ export function actionsFor(role: AppRole | null, status: PedidoStatus, detail?: 
       return base;
     });
 
-  // Reabrir recibo para captura/reenvío manual (sin cambiar estado)
-  if ((role === "comercial" || role === "general") && (status === "pago_solicitado" || status === "comprobante_recibido")) {
-    list.unshift({
-      id: "ver_recibo",
-      label: "Ver / descargar recibo",
-      icon: <Receipt />,
-      variant: "outline",
-      showPaymentInfo: true,
-      confirm: {
-        title: "Recibo de cobro",
-        description: "Imprime, guarda PDF o captura el recibo para compartirlo con el cliente por fuera de la página.",
-      },
-      successToast: "Listo",
-    });
-  }
-
   const canUpload = role === "general" || role === "comercial" || role === "contable";
   if (canUpload && (status === "pago_solicitado" || status === "comprobante_recibido")) {
     list.unshift({
       id: "adjuntar",
-      label: status === "pago_solicitado" ? "Adjuntar comprobante (opcional)" : "Adjuntar otro comprobante",
+      label: status === "pago_solicitado" ? "Adjuntar comprobante" : "Adjuntar otro comprobante",
       icon: <FileUp />,
       variant: "outline",
       upload: true,
@@ -220,9 +202,6 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
   const mutation = useMutation({
     mutationFn: async (input: { action: ActionDef; nota: string; monto: number | null; file: File | null }) => {
       const { action, nota, monto, file } = input;
-      if (action.id === "ver_recibo") {
-        return;
-      }
       if (action.upload) {
         if (isDemoMode()) {
           demoRegistrarComprobante(pedido.id, nota);
@@ -254,6 +233,26 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
       }
       if (isDemoMode()) {
         demoTransicionar(pedido.id, action.to!, nota, monto, role);
+        if (action.id === "solicitar_pago") {
+          const wh = await fetch("/api/enlace/aviso-pago", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              pedido: {
+                id: pedido.id,
+                codigo: pedido.codigo,
+                cliente_nombre: pedido.cliente_nombre,
+                cliente_telefono: pedido.cliente_telefono,
+                cliente_chat_id: pedido.cliente_chat_id,
+                monto_estimado: pedido.monto_estimado,
+              },
+            }),
+          });
+          const whJson = (await wh.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+          if (!wh.ok || !whJson.ok) {
+            toast.warning(whJson.error || "Pago solicitado en la app, pero el aviso WhatsApp (webhook) falló");
+          }
+        }
         return;
       }
       const { error } = await supabase.rpc("transicionar_pedido", {
@@ -263,6 +262,22 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
         ...(monto != null ? { p_monto_pagado: monto } : {}),
       });
       if (error) throw error;
+      if (action.id === "solicitar_pago") {
+        await fetch("/api/enlace/aviso-pago", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            pedido: {
+              id: pedido.id,
+              codigo: pedido.codigo,
+              cliente_nombre: pedido.cliente_nombre,
+              cliente_telefono: pedido.cliente_telefono,
+              cliente_chat_id: pedido.cliente_chat_id,
+              monto_estimado: pedido.monto_estimado,
+            },
+          }),
+        });
+      }
     },
     onMutate: async ({ action }) => {
       await queryClient.cancelQueries({ queryKey: key });
@@ -333,7 +348,6 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
       <ActionDialog
         action={active}
         pedido={pedido}
-        lineas={detail.lineas}
         pending={mutation.isPending}
         onClose={() => setActive(null)}
         onSubmit={(v) => active && mutation.mutate({ action: active, ...v })}
@@ -342,36 +356,34 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
   );
 }
 
+function PaymentInfo() {
+  const { data } = useQuery(configPagoQueryOptions);
+  return (
+    <div className="rounded-md border bg-muted/50 p-3 text-sm">
+      <p className="label-caps mb-1">Instrucciones que recibirá el cliente</p>
+      <p className="whitespace-pre-line">{data?.instrucciones || "Sin instrucciones configuradas."}</p>
+      {data?.qr_url && <img src={data.qr_url} alt="Código QR de pago" className="mt-2 size-32 rounded border object-contain" />}
+    </div>
+  );
+}
+
 function ActionDialog({
   action,
   pedido,
-  lineas,
   pending,
   onClose,
   onSubmit,
 }: {
   action: ActionDef | null;
   pedido: Pedido;
-  lineas: PedidoDetail["lineas"];
   pending: boolean;
   onClose: () => void;
   onSubmit: (v: { nota: string; monto: number | null; file: File | null }) => void;
 }) {
-  const wide = !!action?.showPaymentInfo;
   return (
     <Dialog open={!!action} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className={wide ? "max-h-[90vh] max-w-xl overflow-y-auto" : "max-w-lg"}>
-        {action && (
-          <ActionDialogBody
-            key={action.id}
-            action={action}
-            pedido={pedido}
-            lineas={lineas}
-            pending={pending}
-            onClose={onClose}
-            onSubmit={onSubmit}
-          />
-        )}
+      <DialogContent className="max-w-lg">
+        {action && <ActionDialogBody key={action.id} action={action} pedido={pedido} pending={pending} onClose={onClose} onSubmit={onSubmit} />}
       </DialogContent>
     </Dialog>
   );
@@ -380,14 +392,12 @@ function ActionDialog({
 function ActionDialogBody({
   action,
   pedido,
-  lineas,
   pending,
   onClose,
   onSubmit,
 }: {
   action: ActionDef;
   pedido: Pedido;
-  lineas: PedidoDetail["lineas"];
   pending: boolean;
   onClose: () => void;
   onSubmit: (v: { nota: string; monto: number | null; file: File | null }) => void;
@@ -396,15 +406,9 @@ function ActionDialogBody({
   const [monto, setMonto] = useState<string>(String(pedido.monto_estimado ?? ""));
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const onlyRecibo = action.id === "ver_recibo";
-  const markShared = action.id === "solicitar_pago";
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (onlyRecibo) {
-      onClose();
-      return;
-    }
     if (action.note?.required && !nota.trim()) return setError("Escribe una nota para continuar.");
     const montoNum = action.monto ? Number(monto) : null;
     if (action.monto && !(montoNum! > 0)) return setError("Indica el monto pagado.");
@@ -423,14 +427,12 @@ function ActionDialogBody({
           )}
         </DialogDescription>
       </DialogHeader>
-      {action.showPaymentInfo && <ReciboPago pedido={pedido} lineas={lineas} />}
+      {action.showPaymentInfo && <PaymentInfo />}
       {action.upload && (
         <div>
           <Label htmlFor="a-file">Archivo del comprobante (imagen o PDF)</Label>
           <Input id="a-file" type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          <p className="mt-1 text-xs text-muted-foreground">
-            Opcional: el cobro se hace fuera de la página; adjunta solo si quieres dejar constancia aquí.
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground">Opcional en el MVP: puedes registrar que llegó por WhatsApp sin adjuntar archivo.</p>
         </div>
       )}
       {action.monto && (
@@ -449,11 +451,11 @@ function ActionDialogBody({
       {error && <p className="text-sm text-destructive">{error}</p>}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>
-          {onlyRecibo ? "Cerrar" : "Volver"}
+          Volver
         </Button>
         <Button type="submit" variant={action.variant === "outline" ? "default" : action.variant} disabled={pending}>
           {action.icon}
-          {onlyRecibo ? "Cerrar" : markShared ? "Ya se lo compartí al cliente" : action.label}
+          {action.label}
         </Button>
       </DialogFooter>
     </form>

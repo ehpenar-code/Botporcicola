@@ -1,9 +1,6 @@
 import { resolveClienteChatId } from "@/lib/enlace/schema";
-import { NEQUI_PAGO, QR_PAGO_PATH } from "@/lib/pago";
 import { formatCOP, type Pedido } from "@/lib/pedidos";
 import type { StockLineaAjuste } from "@/lib/stock";
-
-export { NEQUI_PAGO, QR_PAGO_PATH };
 
 /** Mismo webhook n8n para avisos al cliente (stock, pago, etc.). */
 export function clientWebhookUrl() {
@@ -22,6 +19,9 @@ export function publicSiteUrl() {
     "https://porcicolabot.netlify.app"
   ).replace(/\/$/, "");
 }
+
+export const NEQUI_PAGO = "3195658769";
+export const QR_PAGO_PATH = "/pago/qr-nequi.webp";
 
 export function buildMensajePago(pedido: Pedido) {
   const nombre = pedido.cliente_nombre?.split(" ")[0] || "cliente";

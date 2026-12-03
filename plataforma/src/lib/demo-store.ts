@@ -56,7 +56,7 @@ function seedData(): DemoData {
     configPago: {
       id: 1,
       instrucciones:
-        "Nequi: 3195658769\nTransfiere el monto del pedido o paga en efectivo con Comercial.\nTambién puedes escanear el QR de pago.",
+        "Nequi: 3195658769\nTransfiere el monto del pedido y envía el comprobante por WhatsApp.\nTambién puedes escanear el QR de pago.",
       qr_url: "/pago/qr-nequi.webp",
       updated_at: t0,
     },

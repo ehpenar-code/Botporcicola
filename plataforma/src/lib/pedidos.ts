@@ -27,7 +27,7 @@ export const STATUS_LABEL: Record<PedidoStatus, string> = {
   capturado: "Capturado",
   verificado_comercial: "Verificado",
   stock_verificado: "Stock verificado",
-  pago_solicitado: "Recibo enviado",
+  pago_solicitado: "Pago solicitado",
   comprobante_recibido: "Comprobante recibido",
   liberado_produccion: "En producción",
   listo_despacho: "Listo para despacho",
@@ -84,7 +84,7 @@ export const ACCION_LABEL: Record<string, string> = {
   stock_con_novedades: "Stock con novedades (vuelve a Comercial)",
   confirmar_pago_y_liberar: "Confirmar pago y liberar a corte",
   registrar_ingreso: "Registrar ingreso",
-  solicitar_pago: "Generar / marcar recibo enviado al cliente",
+  solicitar_pago: "Enviar recibo de pago al cliente",
   rechazar_pedido: "Pedido rechazado",
   enviar_a_correccion: "Enviado a corrección",
   regresar_a_captura: "Regresado a captura",
@@ -118,7 +118,7 @@ export const TRANSITIONS: Transition[] = [
   { from: "capturado", to: "en_correccion", role: "comercial", accion: "enviar_a_correccion", requiresNote: true },
   // Carnicero stock OK → Comercial cobra; faltantes → en_correccion (vía verificar_stock RPC)
   { from: "verificado_comercial", to: "stock_verificado", role: "carnicero", accion: "verificar_stock", requiresNote: false },
-  // Comercial genera recibo (cobro fuera de la app) y marca enviado
+  // Comercial envía recibo / solicita pago al cliente
   { from: "stock_verificado", to: "pago_solicitado", role: "comercial", accion: "solicitar_pago", requiresNote: false },
   { from: "stock_verificado", to: "en_correccion", role: "comercial", accion: "devolver_a_comercial", requiresNote: true },
   { from: "en_correccion", to: "capturado", role: "comercial", accion: "regresar_a_captura", requiresNote: false },
