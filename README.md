@@ -32,17 +32,15 @@ Cliente (WhatsApp)
         │     → Confirmar disponibilidad
         │     → webhook n8n avisa al cliente (faltantes o cantidades menores)
         ▼
-  stock_verificado    ← llega a Contable («Por revisar / cobrar»)
+  stock_verificado    ← llega a Comercial («Generar recibo»)
         │
-        │  ③ Contable solicita pago → cliente recibe cuenta/QR
+        │  ③ Comercial genera recibo (PDF/captura) y cobra fuera de la app
         ▼
-  pago_solicitado
-        │  cliente paga + comprobante
+  pago_solicitado     («Recibo enviado»)
+        │  Comercial recibe pago/efectivo/comprobante por sus medios
+        │  ④ Comercial marca «Ya pagó» → libera
         ▼
- comprobante_recibido
-        │  ④ Contable valida pago y libera
-        ▼
- liberado_produccion  ← Carnicero corta / empaca
+ liberado_produccion  ← Carnicero corta / Contable registra ingreso
         │  ⑤ Carnicero: listo para despacho
         ▼
   listo_despacho
@@ -56,11 +54,11 @@ Cliente (WhatsApp)
 | # | Verificación | Quién | Qué decide | Estado resultante |
 |---|--------------|-------|------------|-------------------|
 | 1 | Datos del pedido | **Comercial** | ¿La comanda es correcta? (cliente, productos, cantidades) | `verificado_comercial` o rechazo / corrección |
-| 2 | Stock / disponibilidad | **Carnicero** | Por cada producto: hay, hay menos, o no hay | `stock_verificado` + aviso WhatsApp |
-| 3 | Cobro | **Contable** | Solicitar pago al cliente | `pago_solicitado` |
-| 4 | Pago recibido | **Contable** | ¿El comprobante cuadra? → liberar a producción | `liberado_produccion` |
+| 2 | Stock / disponibilidad | **Carnicero** | Por cada producto: hay, hay menos, o no hay | OK → `stock_verificado`; faltantes → `en_correccion` |
+| 3 | Cobro | **Comercial** | Genera recibo; cobra fuera de la página | `pago_solicitado` |
+| 4 | Pago recibido | **Comercial** | ¿Ya pagó? → liberar a producción | `liberado_produccion` |
 | 5 | Producción | **Carnicero** | Corte y empaque terminados | `listo_despacho` |
-| 6 | Cierre | **Contable** | Avisar al cliente y archivar | `archivado` |
+| 6 | Ingreso / cierre | **Contable** | Registrar ingreso; avisar y archivar | ingreso + `archivado` |
 
 ### Detalle de la verificación de stock (Carnicero)
 

@@ -224,7 +224,7 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
       toast.success(
         result.hayProblemas
           ? "Novedades de stock enviadas a Comercial. Ellos contactan al cliente y ajustan el pedido."
-          : "Stock OK. Pedido enviado a Comercial para enviar el recibo al cliente.",
+          : "Stock OK. Pedido enviado a Comercial para generar el recibo de cobro.",
       );
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -361,7 +361,7 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
         <p className="text-muted-foreground">
           {hayProblemas
             ? "El pedido volverá a Comercial (Por ajustar) para que contacten al cliente y editen cantidades o productos. No se envía WhatsApp automático."
-            : "Todo OK: el pedido pasa a Comercial para enviar el recibo de pago al cliente."}
+            : "Todo OK: el pedido pasa a Comercial para generar el recibo y cobrar por fuera de la app."}
         </p>
         {hayProblemas ? (
           <pre className="mt-2 whitespace-pre-wrap font-sans text-muted-foreground">{novedades}</pre>

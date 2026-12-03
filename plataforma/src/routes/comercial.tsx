@@ -86,9 +86,9 @@ function ComercialPage() {
       },
       {
         value: "cobrar",
-        label: "Enviar recibo",
+        label: "Generar recibo",
         count: filter(POR_COBRAR).length,
-        hint: "Stock OK. Envía al cliente el recibo (Nequi + QR) con el monto a pagar.",
+        hint: "Stock OK. Genera el recibo, compártelo al cliente por fuera de la página y marca que ya se lo enviaste.",
         content: (
           <PedidosTable
             pedidos={filter(POR_COBRAR)}
@@ -101,12 +101,12 @@ function ComercialPage() {
         value: "espera_pago",
         label: "Esperando pago",
         count: filter(ESPERA_PAGO).length,
-        hint: "Recibo enviado. Cuando el cliente pague, marca «Ya pagó» para liberar a corte.",
+        hint: "Cobro fuera de la app. Cuando recibas el pago o el efectivo, marca «Ya pagó» para liberar a corte.",
         content: (
           <PedidosTable
             pedidos={filter(ESPERA_PAGO)}
             emptyTitle="Ningún pago pendiente"
-            emptyDescription="Tras enviar el recibo, los pedidos quedan aquí."
+            emptyDescription="Tras marcar el recibo como enviado, los pedidos quedan aquí."
           />
         ),
       },
@@ -129,7 +129,7 @@ function ComercialPage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Comercial"
-        description="Verifica pedidos, ajusta faltantes, envía el recibo al cliente y confirma el pago para liberar el corte."
+        description="Verifica pedidos, ajusta faltantes, genera el recibo de cobro (fuera de la página) y confirma el pago para liberar el corte."
         actions={
           <>
             <CrearPedidoDemoButton />

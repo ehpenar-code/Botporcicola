@@ -19,6 +19,7 @@ import {
   canEditPedido,
 } from "@/components/pedido/pedido-detail";
 import { PanelErrorBoundary } from "@/components/common/panel-error-boundary";
+import { ReciboPago } from "@/components/pedido/recibo-pago";
 import { StockCheckPanel } from "@/components/pedido/stock-check";
 import { canSeeMoney, ROLE_HOME } from "@/lib/pedidos";
 import { pedidoQueryOptions, requireRole } from "@/lib/queries";
@@ -64,6 +65,9 @@ function PedidoDetailPage() {
   const { pedido } = detail;
   const editable = canEditPedido(me.role, pedido.status);
   const money = canSeeMoney(me.role);
+  const showRecibo =
+    (me.role === "comercial" || me.role === "general") &&
+    ["stock_verificado", "pago_solicitado", "comprobante_recibido"].includes(pedido.status);
 
   return (
     <RoleLayout me={me}>
@@ -80,6 +84,16 @@ function PedidoDetailPage() {
         <PanelErrorBoundary title="El panel de stock falló">
           <StockCheckPanel detail={detail} role={me.role} />
         </PanelErrorBoundary>
+        {showRecibo && (
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-3 text-sm font-semibold tracking-tight">Recibo para cobrar al cliente</h2>
+            <p className="mb-3 text-sm text-muted-foreground">
+              Descarga, imprime o captura el recibo y envíaselo al cliente por tus propios medios. El cobro no se hace
+              dentro de esta página.
+            </p>
+            <ReciboPago pedido={pedido} lineas={detail.lineas} />
+          </section>
+        )}
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
             <ClientePanel pedido={pedido} editable={editable} onEdit={() => setEditOpen(true)} />
