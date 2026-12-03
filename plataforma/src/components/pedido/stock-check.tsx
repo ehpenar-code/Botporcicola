@@ -280,15 +280,32 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
           p_ajustes: ajustes.map((a) => ({
             linea_id: a.linea_id,
             estado: a.estado,
+            // Enviar el peso exacto digitado (12.85), no redondeado a la cantidad pedida.
             cantidad_disponible: a.cantidad_disponible,
           })),
           p_novedades: novedades,
         });
         if (error) throw error;
       }
-      return { hayProblemas };
+      return { hayProblemas, ajustes };
     },
     onSuccess: async (result) => {
+      // Refresco optimista: cant. real = peso digitado (por si la DB aún tenía el RPC viejo).
+      queryClient.setQueryData(key, (prev: PedidoDetail | undefined) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          lineas: prev.lineas.map((l) => {
+            const a = result.ajustes.find((x) => x.linea_id === l.id);
+            if (!a) return l;
+            return {
+              ...l,
+              cantidad_real:
+                a.estado === "no_disponible" ? 0 : a.cantidad_disponible > 0 ? a.cantidad_disponible : l.cantidad_real,
+            };
+          }),
+        };
+      });
       await queryClient.invalidateQueries({ queryKey: key });
       void queryClient.invalidateQueries({ queryKey: ["pedidos"] });
       toast.success(

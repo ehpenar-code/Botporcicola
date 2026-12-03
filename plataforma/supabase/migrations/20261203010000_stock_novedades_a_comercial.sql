@@ -39,8 +39,12 @@ begin
       v_hay_problemas := true;
     end if;
     if v_estado = 'ok' then
-      update public.pedido_lineas l set cantidad_real = l.cantidad
-      where l.id = v_linea_id and l.pedido_id = p_pedido;
+      -- Guardar el peso digitado por el carnicero (ej. 12.85), NO la cantidad pedida.
+      if v_qty <= 0 then
+        raise exception 'Indica la cantidad real pesada (debe ser mayor que 0)';
+      end if;
+      update public.pedido_lineas set cantidad_real = v_qty
+      where id = v_linea_id and pedido_id = p_pedido;
     elsif v_estado = 'no_disponible' then
       update public.pedido_lineas set cantidad_real = 0
       where id = v_linea_id and pedido_id = p_pedido;
@@ -60,13 +64,10 @@ begin
   end if;
 
   update public.pedidos set
-    monto_estimado = case
-      when v_hay_problemas then monto_estimado
-      else coalesce((
-        select sum(round(coalesce(l.cantidad_real, l.cantidad) * l.precio_unitario))
-        from public.pedido_lineas l where l.pedido_id = p_pedido
-      ), 0)
-    end,
+    monto_estimado = coalesce((
+      select sum(round(coalesce(l.cantidad_real, l.cantidad) * l.precio_unitario))
+      from public.pedido_lineas l where l.pedido_id = p_pedido
+    ), 0),
     novedades_carnicero = v_novedades,
     status = v_to,
     status_changed_at = now(),
