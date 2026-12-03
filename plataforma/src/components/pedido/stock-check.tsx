@@ -3,8 +3,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, PackageX } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { isDemoMode } from "@/lib/demo-mode";
 import { demoVerificarStock } from "@/lib/demo-store";
@@ -13,6 +11,7 @@ import { pedidoQueryOptions, type PedidoDetail } from "@/lib/queries";
 import {
   buildMensajeStockCliente,
   buildNovedadesStock,
+  sugerenciasCantidadMenor,
   type StockLineaAjuste,
   type StockLineaEstado,
 } from "@/lib/stock";
@@ -23,6 +22,106 @@ type RowState = {
   estado: StockLineaEstado;
   cantidad_disponible: string;
 };
+
+function setQty(prev: RowState[], lineaId: string, qty: string): RowState[] {
+  return prev.map((r) => (r.linea_id === lineaId ? { ...r, cantidad_disponible: qty } : r));
+}
+
+function appendDigit(current: string, digit: string, allowDecimal: boolean): string {
+  if (digit === ".") {
+    if (!allowDecimal || current.includes(".")) return current;
+    return current === "" ? "0." : `${current}.`;
+  }
+  if (current === "0" && digit !== ".") return digit;
+  // Evitar pantallas enormes por toques accidentales
+  if (current.replace(".", "").length >= 6) return current;
+  return `${current}${digit}`;
+}
+
+function backspaceQty(current: string): string {
+  if (current.length <= 1) return "";
+  return current.slice(0, -1);
+}
+
+function CantidadMenorPicker({
+  lineaId,
+  pedida,
+  unidad,
+  value,
+  onChange,
+}: {
+  lineaId: string;
+  pedida: number;
+  unidad: "KG" | "UND";
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const presets = useMemo(() => sugerenciasCantidadMenor(pedida, unidad), [pedida, unidad]);
+  const selected = Number(value);
+  const pad = unidad === "UND" ? ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"] : ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
+
+  return (
+    <div className="mt-3 space-y-3 rounded-md border bg-background p-3">
+      <div className="flex items-end justify-between gap-2">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Cantidad disponible</p>
+          <p className="text-3xl font-semibold tabular-nums leading-none">
+            {value === "" ? "—" : value}
+            <span className="ml-1 text-base font-medium text-muted-foreground">{unidad}</span>
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Pedido: {formatCantidad(pedida, unidad)} · debe ser menor
+          </p>
+        </div>
+      </div>
+
+      {presets.length > 0 ? (
+        <div>
+          <p className="mb-2 text-xs font-medium text-muted-foreground">Elige rápido</p>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {presets.map((n) => {
+              const active = Number.isFinite(selected) && Math.abs(selected - n) < 0.0001;
+              return (
+                <Button
+                  key={n}
+                  type="button"
+                  size="lg"
+                  className="h-12 text-base font-semibold"
+                  variant={active ? "default" : "outline"}
+                  onClick={() => onChange(String(n))}
+                >
+                  {formatCantidad(n, unidad)}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      <div>
+        <p className="mb-2 text-xs font-medium text-muted-foreground">O escribe con el teclado</p>
+        <div className="grid grid-cols-3 gap-2">
+          {pad.map((key) => (
+            <Button
+              key={`${lineaId}-${key}`}
+              type="button"
+              size="lg"
+              variant={key === "C" || key === "⌫" ? "secondary" : "outline"}
+              className="h-14 text-xl font-semibold"
+              onClick={() => {
+                if (key === "C") onChange("");
+                else if (key === "⌫") onChange(backspaceQty(value));
+                else onChange(appendDigit(value, key, unidad === "KG"));
+              }}
+            >
+              {key}
+            </Button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: AppRole | null }) {
   const { pedido, lineas } = detail;
@@ -207,7 +306,13 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
                                 ...r,
                                 estado: value,
                                 cantidad_disponible:
-                                  value === "ok" ? String(l.cantidad) : value === "no_disponible" ? "0" : r.cantidad_disponible,
+                                  value === "ok"
+                                    ? String(l.cantidad)
+                                    : value === "no_disponible"
+                                      ? "0"
+                                      : r.estado === "cantidad_menor"
+                                        ? r.cantidad_disponible
+                                        : "",
                               }
                             : r,
                         ),
@@ -219,23 +324,13 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
                 ))}
               </div>
               {row.estado === "cantidad_menor" && (
-                <div className="mt-3 max-w-[200px]">
-                  <Label htmlFor={`qty-${l.id}`}>Cantidad disponible</Label>
-                  <Input
-                    id={`qty-${l.id}`}
-                    type="number"
-                    inputMode="decimal"
-                    step={l.unidad === "KG" ? "0.01" : "1"}
-                    min="0"
-                    max={l.cantidad}
-                    value={row.cantidad_disponible}
-                    onChange={(e) =>
-                      setRows((prev) =>
-                        prev.map((r) => (r.linea_id === l.id ? { ...r, cantidad_disponible: e.target.value } : r)),
-                      )
-                    }
-                  />
-                </div>
+                <CantidadMenorPicker
+                  lineaId={l.id}
+                  pedida={l.cantidad}
+                  unidad={l.unidad}
+                  value={row.cantidad_disponible}
+                  onChange={(next) => setRows((prev) => setQty(prev, l.id, next))}
+                />
               )}
             </div>
           );

@@ -40,3 +40,54 @@ export function buildNovedadesStock(ajustes: StockLineaAjuste[]): string {
     )
     .join(" · ");
 }
+
+/**
+ * Botones rápidos de "hay menos", escalados a la cantidad pedida.
+ * Siempre estrictamente menores a `pedida` y > 0.
+ */
+export function sugerenciasCantidadMenor(pedida: number, unidad: PedidoLinea["unidad"]): number[] {
+  if (!(pedida > 0)) return [];
+
+  const candidates: number[] =
+    unidad === "UND"
+      ? undPresets(pedida)
+      : kgPresets(pedida);
+
+  const unique = [...new Set(candidates.map((n) => roundQty(n, unidad)))]
+    .filter((n) => n > 0 && n < pedida)
+    .sort((a, b) => a - b);
+
+  // Máximo 6 botones, repartidos si hay muchos.
+  if (unique.length <= 6) return unique;
+  const step = (unique.length - 1) / 5;
+  return [...new Set([0, 1, 2, 3, 4, 5].map((i) => unique[Math.round(i * step)]))];
+}
+
+function undPresets(pedida: number): number[] {
+  const out: number[] = [];
+  // Mitades / tercios típicos + enteros cercanos
+  out.push(1, 2, 3, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50);
+  out.push(Math.floor(pedida / 2), Math.floor(pedida / 3), Math.floor((pedida * 2) / 3), pedida - 1);
+  return out.filter((n) => Number.isFinite(n));
+}
+
+function kgPresets(pedida: number): number[] {
+  const out: number[] = [];
+  if (pedida <= 3) {
+    out.push(0.5, 1, 1.5, 2, 2.5);
+  } else if (pedida <= 10) {
+    out.push(1, 2, 3, 4, 5, 6, 7, 8);
+  } else if (pedida <= 30) {
+    out.push(5, 8, 10, 12, 15, 18, 20, 25);
+  } else {
+    out.push(10, 15, 20, 25, 30, 40, 50, 60, 75, 100);
+  }
+  out.push(pedida / 2, (pedida * 2) / 3, pedida - (pedida >= 10 ? 1 : 0.5));
+  return out.filter((n) => Number.isFinite(n));
+}
+
+function roundQty(n: number, unidad: PedidoLinea["unidad"]) {
+  if (unidad === "UND") return Math.round(n);
+  // 1 decimal para KG (carnicería típica)
+  return Math.round(n * 10) / 10;
+}
