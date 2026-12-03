@@ -30,8 +30,10 @@ bun run dev   # http://localhost:8080
 ```text
 Cliente (bot) → capturado
   → ① Comercial verifica → verificado_comercial
-  → ② Carnicero confirma stock (disponible / menos / no hay) → stock_verificado
-       + webhook n8n avisa al cliente
+  → ② Carnicero confirma stock
+       · Todo OK → stock_verificado → Contable
+       · Hay menos / no hay → en_correccion → Comercial (contacta al cliente,
+         edita el pedido y «Reenviar a carnicero»)
   → ③ Contable cobra y valida pago → liberado_produccion
   → ④ Carnicero produce → listo_despacho
   → ⑤ Contable notifica y archiva
@@ -40,7 +42,7 @@ Cliente (bot) → capturado
 | Verificación | Rol | Resultado |
 |--------------|-----|-----------|
 | Datos del pedido | Comercial | `verificado_comercial` |
-| Stock por producto | Carnicero | `stock_verificado` + mensaje WhatsApp |
+| Stock por producto | Carnicero | OK → Contable; faltantes → Comercial ajusta |
 | Pago | Contable | libera a producción |
 
 Detalle completo en el [README del monorepo](../README.md#flujo-de-compra-y-verificaciones-oficial).
