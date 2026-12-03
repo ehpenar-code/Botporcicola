@@ -238,7 +238,9 @@ export function demoTransicionar(
     throw new Error(`Tu rol (${effectiveRole}) no puede realizar esta acción (requiere ${t.role})`);
   }
   if (t.requiresNote && !nota.trim()) throw new Error("Debes escribir una nota para esta acción");
-  if (to === "liberado_produccion" && !(montoPagado != null && montoPagado > 0)) throw new Error("Indica el monto pagado");
+  if (to === "liberado_produccion" && !(montoPagado != null && montoPagado > 0) && !p.monto_pagado) {
+    throw new Error("Indica el monto pagado");
+  }
 
   const from = p.status;
   const ts = now();
@@ -258,7 +260,7 @@ export function demoTransicionar(
   if (to === "comprobante_recibido") p.proof_received_at = ts;
   if (to === "liberado_produccion") {
     p.released_at = ts;
-    p.monto_pagado = montoPagado;
+    if (montoPagado != null && montoPagado > 0) p.monto_pagado = montoPagado;
     for (const c of data.comprobantes) {
       if (c.pedido_id === pedidoId && c.resultado === "pendiente") {
         c.resultado = "aceptado";
@@ -504,6 +506,37 @@ export function demoVerificarStock(
   );
   writeData(data);
   return getDemoPedidoDetail(pedidoId)!;
+}
+
+/** Contable registra el ingreso sin alterar el corte del carnicero. */
+export function demoRegistrarIngreso(
+  pedidoId: string,
+  montoPagado: number | null,
+  nota: string,
+  actorRole?: AppRole | null,
+) {
+  const data = readData();
+  let auth = getDemoAuth();
+  if (actorRole && (!auth || auth.role !== actorRole)) {
+    const acc = DEMO_ACCOUNTS.find((a) => a.role === actorRole);
+    if (acc) {
+      setDemoAuth(acc);
+      auth = acc;
+    }
+  }
+  const p = data.pedidos.find((x) => x.id === pedidoId);
+  if (!p) throw new Error("Pedido no encontrado");
+  if (!["liberado_produccion", "listo_despacho", "notificado_cliente", "archivado"].includes(p.status)) {
+    throw new Error("Solo se registra ingreso en pedidos ya pagados");
+  }
+  if (auth && auth.role !== "general" && auth.role !== "contable") {
+    throw new Error("Solo Contable puede registrar el ingreso");
+  }
+  if (montoPagado != null && montoPagado > 0) p.monto_pagado = montoPagado;
+  p.updated_at = now();
+  pushEvent(data, pedidoId, auth, "registrar_ingreso", null, null, nota.trim() || `Ingreso ${p.monto_pagado ?? p.monto_estimado}`);
+  writeData(data);
+  return p;
 }
 
 export function demoSetConfigPago(instrucciones: string, qrUrl: string) {

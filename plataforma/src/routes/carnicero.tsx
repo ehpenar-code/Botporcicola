@@ -48,29 +48,30 @@ function CarniceroPage() {
       },
       {
         value: "espera",
-        label: "Espera pago / liberación",
+        label: "Espera pago",
         count: filter(ESPERA_PAGO).length,
-        hint: "Ya confirmaste stock; Contable cobra y libera.",
+        hint: "Stock OK; Comercial envía el recibo y confirma el pago del cliente.",
         content: (
           <PedidosTable
             pedidos={filter(ESPERA_PAGO)}
             showMoney={false}
-            readOnlyHint="Puedes anticipar la carga, pero no puedes empezar a cortar."
+            readOnlyHint="Puedes anticipar la carga, pero no puedes empezar a cortar hasta que Comercial marque el pago."
             emptyTitle="Nada en espera de pago"
           />
         ),
       },
       {
         value: "trabajo",
-        label: "Liberados / en trabajo",
+        label: "Pagados / a cortar",
         count: filter(TRABAJO).length,
+        hint: "Cliente ya pagó. Corta y marca listo para despacho.",
         content: (
           <PedidosTable
             pedidos={filter(TRABAJO)}
             showMoney={false}
             timer="produccion"
-            emptyTitle="No hay pedidos liberados"
-            emptyDescription="Cuando Contable valide el pago, aparecerán aquí."
+            emptyTitle="No hay pedidos pagados para cortar"
+            emptyDescription="Cuando Comercial confirme el pago, aparecerán aquí."
           />
         ),
       },
@@ -94,7 +95,7 @@ function CarniceroPage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Carnicero"
-        description="Primero confirmas stock; luego cortas solo pedidos liberados. Los precios no se muestran."
+        description="Confirmas stock; cortas solo pedidos ya pagados. Los precios no se muestran."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>

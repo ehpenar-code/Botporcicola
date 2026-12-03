@@ -9,21 +9,14 @@ import { CrearPedidoDemoButton, CrearPedidoManualButton } from "@/components/ped
 import type { PedidoStatus } from "@/lib/pedidos";
 import { pedidosQueryOptions, requireRole } from "@/lib/queries";
 
-/** Nuevos pedidos del bot / captura. */
 const POR_VERIFICAR: PedidoStatus[] = ["capturado"];
-/** Carnicero reportó faltantes: contactar cliente, editar y reenviar. */
 const POR_AJUSTAR: PedidoStatus[] = ["en_correccion"];
-/** Ya verificados por Comercial; esperan stock del Carnicero. */
 const VERIFICADOS: PedidoStatus[] = ["verificado_comercial"];
-/** Avanzaron en el flujo (carnicero OK / contable / producción). */
-const EN_PROCESO: PedidoStatus[] = [
-  "stock_verificado",
-  "pago_solicitado",
-  "comprobante_recibido",
-  "liberado_produccion",
-  "listo_despacho",
-  "notificado_cliente",
-];
+/** Carnicero aceptó stock: enviar recibo al cliente. */
+const POR_COBRAR: PedidoStatus[] = ["stock_verificado"];
+/** Recibo enviado: esperar pago del cliente. */
+const ESPERA_PAGO: PedidoStatus[] = ["pago_solicitado", "comprobante_recibido"];
+const EN_PROCESO: PedidoStatus[] = ["liberado_produccion", "listo_despacho", "notificado_cliente"];
 const HISTORICO: PedidoStatus[] = ["archivado", "rechazado", "cancelado"];
 
 export const Route = createFileRoute("/comercial")({
@@ -38,25 +31,28 @@ export const Route = createFileRoute("/comercial")({
 function ComercialPage() {
   const { me } = Route.useRouteContext();
   const [tab, setTab] = useState("verificar");
-  const allStatuses = [...POR_VERIFICAR, ...POR_AJUSTAR, ...VERIFICADOS, ...EN_PROCESO, ...HISTORICO] as PedidoStatus[];
+  const allStatuses = [
+    ...POR_VERIFICAR,
+    ...POR_AJUSTAR,
+    ...VERIFICADOS,
+    ...POR_COBRAR,
+    ...ESPERA_PAGO,
+    ...EN_PROCESO,
+    ...HISTORICO,
+  ] as PedidoStatus[];
   const q = useQuery(pedidosQueryOptions(allStatuses));
 
   const queues = useMemo(() => {
     const list = q.data ?? [];
     const filter = (statuses: PedidoStatus[]) => list.filter((p) => statuses.includes(p.status));
-    const verificar = filter(POR_VERIFICAR);
-    const ajustar = filter(POR_AJUSTAR);
-    const verificados = filter(VERIFICADOS);
-    const proceso = filter(EN_PROCESO);
-    const historico = filter(HISTORICO);
     return [
       {
         value: "verificar",
         label: "Por verificar",
-        count: verificar.length,
+        count: filter(POR_VERIFICAR).length,
         content: (
           <PedidosTable
-            pedidos={verificar}
+            pedidos={filter(POR_VERIFICAR)}
             emptyTitle="No hay pedidos por verificar"
             emptyDescription="Crea un pedido demo o espera uno del bot de WhatsApp."
           />
@@ -65,11 +61,11 @@ function ComercialPage() {
       {
         value: "ajustar",
         label: "Por ajustar",
-        count: ajustar.length,
-        hint: "Carnicero reportó faltantes. Contacta al cliente, edita el pedido y reenvíalo al Carnicero.",
+        count: filter(POR_AJUSTAR).length,
+        hint: "Carnicero reportó faltantes. Contacta al cliente, edita y reenvía al Carnicero.",
         content: (
           <PedidosTable
-            pedidos={ajustar}
+            pedidos={filter(POR_AJUSTAR)}
             emptyTitle="Nada por ajustar"
             emptyDescription="Cuando el Carnicero marque «hay menos» o «no hay», aparecerán aquí."
           />
@@ -77,28 +73,54 @@ function ComercialPage() {
       },
       {
         value: "verificados",
-        label: "Verificados",
-        count: verificados.length,
-        hint: "Ya los marcaste como verificados. El Carnicero confirma el stock después.",
+        label: "En stock",
+        count: filter(VERIFICADOS).length,
+        hint: "Esperando que el Carnicero confirme disponibilidad.",
         content: (
           <PedidosTable
-            pedidos={verificados}
-            emptyTitle="Ningún pedido verificado aún"
-            emptyDescription="Cuando pulses «Pedido verificado» o «Reenviar a carnicero», aparecerán aquí."
+            pedidos={filter(VERIFICADOS)}
+            emptyTitle="Nadie esperando stock"
+            emptyDescription="Cuando verifiques un pedido, aparecerá aquí hasta que el Carnicero lo acepte."
+          />
+        ),
+      },
+      {
+        value: "cobrar",
+        label: "Enviar recibo",
+        count: filter(POR_COBRAR).length,
+        hint: "Stock OK. Envía al cliente el recibo (Nequi + QR) con el monto a pagar.",
+        content: (
+          <PedidosTable
+            pedidos={filter(POR_COBRAR)}
+            emptyTitle="Nada por cobrar"
+            emptyDescription="Cuando el Carnicero acepte el stock, aparecerán aquí."
+          />
+        ),
+      },
+      {
+        value: "espera_pago",
+        label: "Esperando pago",
+        count: filter(ESPERA_PAGO).length,
+        hint: "Recibo enviado. Cuando el cliente pague, marca «Ya pagó» para liberar a corte.",
+        content: (
+          <PedidosTable
+            pedidos={filter(ESPERA_PAGO)}
+            emptyTitle="Ningún pago pendiente"
+            emptyDescription="Tras enviar el recibo, los pedidos quedan aquí."
           />
         ),
       },
       {
         value: "proceso",
         label: "En proceso",
-        count: proceso.length,
-        content: <PedidosTable pedidos={proceso} emptyTitle="Nada en proceso" timer="cola" />,
+        count: filter(EN_PROCESO).length,
+        content: <PedidosTable pedidos={filter(EN_PROCESO)} emptyTitle="Nada en proceso" timer="cola" />,
       },
       {
         value: "historico",
         label: "Histórico",
-        count: historico.length,
-        content: <PedidosTable pedidos={historico} timer="ninguno" emptyTitle="Sin histórico aún" />,
+        count: filter(HISTORICO).length,
+        content: <PedidosTable pedidos={filter(HISTORICO)} timer="ninguno" emptyTitle="Sin histórico aún" />,
       },
     ];
   }, [q.data]);
@@ -107,7 +129,7 @@ function ComercialPage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Comercial"
-        description="Verifica lo capturado y ajusta pedidos con faltantes de stock. No cobras ni liberas producción."
+        description="Verifica pedidos, ajusta faltantes, envía el recibo al cliente y confirma el pago para liberar el corte."
         actions={
           <>
             <CrearPedidoDemoButton />
