@@ -9,6 +9,7 @@ import { demoVerificarStock } from "@/lib/demo-store";
 import {
   errorMessage,
   formatCantidad,
+  formatCOP,
   PREFERENCIA_PESO_HINT,
   PREFERENCIA_PESO_LABEL,
   type AppRole,
@@ -77,6 +78,7 @@ function CantidadRealPicker({
   lineaId,
   pedida,
   unidad,
+  precioUnitario,
   value,
   onChange,
   porDebajo,
@@ -85,6 +87,7 @@ function CantidadRealPicker({
   lineaId: string;
   pedida: number;
   unidad: "KG" | "UND";
+  precioUnitario: number;
   value: string;
   onChange: (next: string) => void;
   porDebajo?: boolean;
@@ -101,6 +104,8 @@ function CantidadRealPicker({
     return sugerenciasCantidadDisponible(pedida, unidad);
   }, [mode, pedida, unidad, porDebajo]);
   const selected = Number(value);
+  const qty = Number(value);
+  const subtotal = Number.isFinite(qty) && qty > 0 ? Math.round(qty * precioUnitario) : null;
   const pad =
     unidad === "UND"
       ? ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"]
@@ -108,7 +113,7 @@ function CantidadRealPicker({
 
   return (
     <div className="mt-3 space-y-3 rounded-md border bg-background p-3">
-      <div className="flex items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {mode === "ok" ? "Cantidad real pesada" : "Cantidad disponible"}
@@ -123,7 +128,13 @@ function CantidadRealPicker({
                 ? `Pedido: ${formatCantidad(pedida, unidad)} · no te pases de ese peso`
                 : `Pedido: ${formatCantidad(pedida, unidad)} · ingresa lo que marca la balanza`
               : `Pedido: ${formatCantidad(pedida, unidad)} · debe ser menor`}
+            {" · "}
+            {formatCOP(precioUnitario)} / {unidad}
           </p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Valor de esta línea</p>
+          <p className="text-2xl font-semibold tabular-nums leading-none">{subtotal != null ? formatCOP(subtotal) : "—"}</p>
         </div>
       </div>
 
@@ -213,6 +224,19 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
 
   const novedades = buildNovedadesStock(ajustes);
   const hayProblemas = ajustes.some((a) => a.estado !== "ok");
+  const valorRealPagar = useMemo(() => {
+    return lineas.reduce((sum, l) => {
+      const row = rowFor(rows, l);
+      if (row.estado === "no_disponible") return sum;
+      const qty = Number(row.cantidad_disponible);
+      if (!(Number.isFinite(qty) && qty > 0)) return sum;
+      return sum + Math.round(qty * l.precio_unitario);
+    }, 0);
+  }, [lineas, rows]);
+  const montoPedido = useMemo(
+    () => lineas.reduce((sum, l) => sum + Math.round(l.cantidad * l.precio_unitario), 0),
+    [lineas],
+  );
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -301,19 +325,29 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
               label = `Solo ${formatCantidad(real, l.unidad)}`;
               tone = "text-amber-700";
             }
+            const valor =
+              real != null && real > 0 ? formatCOP(Math.round(real * l.precio_unitario)) : real === 0 ? formatCOP(0) : null;
             return (
               <li key={l.id} className="flex justify-between gap-2 border-b border-border/60 py-1 last:border-0">
                 <span>
                   {l.nombre}{" "}
                   <span className="font-mono text-xs text-muted-foreground">
-                    ({formatCantidad(l.cantidad, l.unidad)})
+                    ({formatCantidad(l.cantidad, l.unidad)}
+                    {real != null ? ` → ${formatCantidad(real, l.unidad)}` : ""})
                   </span>
                 </span>
-                <span className={cn("font-medium", tone)}>{label}</span>
+                <span className={cn("text-right font-medium", tone)}>
+                  {label}
+                  {valor ? <span className="mt-0.5 block font-mono text-xs text-foreground">{valor}</span> : null}
+                </span>
               </li>
             );
           })}
         </ul>
+        <p className="mt-3 flex justify-between border-t pt-2 text-sm font-semibold">
+          <span>Valor real a cobrar</span>
+          <span className="tabular">{formatCOP(pedido.monto_estimado)}</span>
+        </p>
       </div>
     );
   }
@@ -358,9 +392,16 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
                 <div>
                   <p className="font-medium">{l.nombre}</p>
                   <p className="font-mono text-xs text-muted-foreground">
-                    {l.codigo_plu} · pedido: {formatCantidad(l.cantidad, l.unidad)}
+                    {l.codigo_plu} · pedido: {formatCantidad(l.cantidad, l.unidad)} ·{" "}
+                    {formatCOP(l.precio_unitario)}/{l.unidad}
                   </p>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  Pedido:{" "}
+                  <span className="font-mono font-medium text-foreground">
+                    {formatCOP(Math.round(l.cantidad * l.precio_unitario))}
+                  </span>
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {(
@@ -406,14 +447,39 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
                   lineaId={l.id}
                   pedida={l.cantidad}
                   unidad={l.unidad}
+                  precioUnitario={l.precio_unitario}
                   value={row.cantidad_disponible}
                   onChange={(next) => setRows((prev) => setQty(prev, l.id, next))}
                   porDebajo={pedido.preferencia_peso === "por_debajo"}
                 />
               )}
+              {row.estado === "no_disponible" ? (
+                <p className="mt-2 text-sm text-muted-foreground">Valor de esta línea: {formatCOP(0)}</p>
+              ) : null}
             </div>
           );
         })}
+      </div>
+
+      <div className="mt-4 rounded-md border border-primary/30 bg-primary/5 p-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Valor real a pagar</p>
+            <p className="text-3xl font-semibold tabular-nums">{formatCOP(valorRealPagar)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Según el peso que ingresaste · pedido original: {formatCOP(montoPedido)}
+              {valorRealPagar !== montoPedido ? (
+                <span className="ml-1 font-medium text-foreground">
+                  ({valorRealPagar > montoPedido ? "+" : ""}
+                  {formatCOP(valorRealPagar - montoPedido)})
+                </span>
+              ) : null}
+            </p>
+          </div>
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Este monto queda en el pedido para Comercial / Contable al confirmar.
+        </p>
       </div>
 
       <div className="mt-4 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
@@ -423,8 +489,8 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
         </p>
         <p className="text-muted-foreground">
           {hayProblemas
-            ? "El pedido volverá a Comercial (Por ajustar) para que contacten al cliente y editen cantidades o productos. No se envía WhatsApp automático."
-            : "Todo OK: el pedido pasa a Contable para solicitar el pago."}
+            ? "El pedido volverá a Comercial (Por ajustar) con el peso y el valor calculados, para que contacten al cliente."
+            : "Todo OK: el pedido pasa a Contable con el valor real a cobrar según el peso."}
         </p>
         {hayProblemas ? (
           <pre className="mt-2 whitespace-pre-wrap font-sans text-muted-foreground">{novedades}</pre>

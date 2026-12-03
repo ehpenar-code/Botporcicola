@@ -64,6 +64,8 @@ function PedidoDetailPage() {
   const { pedido } = detail;
   const editable = canEditPedido(me.role, pedido.status);
   const money = canSeeMoney(me.role);
+  const tienePesoReal = detail.lineas.some((l) => l.cantidad_real != null);
+  const showMontos = money || (me.role === "carnicero" && tienePesoReal);
 
   return (
     <RoleLayout me={me}>
@@ -87,7 +89,7 @@ function PedidoDetailPage() {
             <NotasPanel pedido={pedido} role={me.role} />
           </div>
           <div className="space-y-4">
-            {money && <MontosPanel pedido={pedido} />}
+            {showMontos && <MontosPanel pedido={pedido} tienePesoReal={tienePesoReal} />}
             {money && <ComprobantesPanel comprobantes={detail.comprobantes} />}
             <Timeline eventos={detail.eventos} />
           </div>

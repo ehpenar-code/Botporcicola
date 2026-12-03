@@ -494,13 +494,12 @@ export function demoVerificarStock(
   }
   const hayProblemas = ajustes.some((a) => a.estado !== "ok");
   const to: PedidoStatus = hayProblemas ? "en_correccion" : "stock_verificado";
-  if (!hayProblemas) {
-    const lineasPedido = data.lineas.filter((l) => l.pedido_id === pedidoId);
-    p.monto_estimado = lineasPedido.reduce(
-      (sum, l) => sum + Math.round((l.cantidad_real ?? l.cantidad) * l.precio_unitario),
-      0,
-    );
-  }
+  // Siempre recalcula el valor a cobrar según el peso real (también si hay faltantes → Comercial).
+  const lineasPedido = data.lineas.filter((l) => l.pedido_id === pedidoId);
+  p.monto_estimado = lineasPedido.reduce(
+    (sum, l) => sum + Math.round((l.cantidad_real ?? l.cantidad) * l.precio_unitario),
+    0,
+  );
   p.novedades_carnicero = novedades;
   const from = p.status;
   const ts = now();

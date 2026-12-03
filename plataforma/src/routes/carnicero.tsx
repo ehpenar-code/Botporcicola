@@ -48,7 +48,7 @@ function CarniceroPage() {
         content: (
           <PedidosTable
             pedidos={filter(STOCK)}
-            showMoney={false}
+            showMoney={true}
             emptyTitle="Nada por verificar"
             emptyDescription="Cuando Comercial verifique un pedido, aparecerá aquí."
           />
@@ -62,15 +62,15 @@ function CarniceroPage() {
           <>
             <p className="font-medium text-foreground">Ya confirmaste stock; Contable está cobrando.</p>
             <p>
-              Puedes anticipar la carga o preparar, pero no empieces a cortar hasta que Contable valide el pago y
-              libere el pedido. Aquí es solo espera.
+              El monto de la lista es el valor real según el peso. Puedes anticipar la carga, pero no cortes hasta
+              que Contable libere.
             </p>
           </>
         ),
         content: (
           <PedidosTable
             pedidos={filter(ESPERA_PAGO)}
-            showMoney={false}
+            showMoney={true}
             readOnlyHint="Aún no liberado: no puedes marcar listo para despacho."
             emptyTitle="Nada en espera de pago"
           />
@@ -92,7 +92,7 @@ function CarniceroPage() {
         content: (
           <PedidosTable
             pedidos={filter(TRABAJO)}
-            showMoney={false}
+            showMoney={true}
             timer="produccion"
             emptyTitle="No hay pedidos liberados"
             emptyDescription="Cuando Contable valide el pago, aparecerán aquí."
@@ -112,7 +112,7 @@ function CarniceroPage() {
         content: (
           <PedidosTable
             pedidos={filter(REALIZADOS)}
-            showMoney={false}
+            showMoney={true}
             timer="duracion"
             emptyTitle="Sin trabajos realizados"
           />
@@ -125,7 +125,7 @@ function CarniceroPage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Carnicero"
-        description="Primero confirmas stock; luego cortas solo pedidos que Contable ya liberó. Los precios no se muestran."
+        description="Al verificar stock ingresas el peso real y ves el valor a pagar. Luego cortas solo pedidos liberados por Contable."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>
