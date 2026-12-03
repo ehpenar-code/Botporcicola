@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, PackageX } from "lucide-react";
 import { toast } from "sonner";
@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { isDemoMode } from "@/lib/demo-mode";
 import { demoVerificarStock } from "@/lib/demo-store";
-import { errorMessage, formatCantidad, type AppRole } from "@/lib/pedidos";
+import { errorMessage, formatCantidad, type AppRole, type PedidoLinea } from "@/lib/pedidos";
 import { pedidoQueryOptions, type PedidoDetail } from "@/lib/queries";
 import {
   buildNovedadesStock,
@@ -21,6 +21,30 @@ type RowState = {
   estado: StockLineaEstado;
   cantidad_disponible: string;
 };
+
+function defaultRow(linea: PedidoLinea): RowState {
+  return {
+    linea_id: linea.id,
+    estado: "ok",
+    cantidad_disponible: String(linea.cantidad),
+  };
+}
+
+/** Reconciliá el estado local con las líneas actuales (tras editar/guardar el pedido). */
+function syncRows(prev: RowState[], lineas: PedidoLinea[]): RowState[] {
+  return lineas.map((l) => {
+    const existing = prev.find((r) => r.linea_id === l.id);
+    if (!existing) return defaultRow(l);
+    if (existing.estado === "ok") {
+      return { ...existing, cantidad_disponible: String(l.cantidad) };
+    }
+    return existing;
+  });
+}
+
+function rowFor(rows: RowState[], linea: PedidoLinea): RowState {
+  return rows.find((r) => r.linea_id === linea.id) ?? defaultRow(linea);
+}
 
 function setQty(prev: RowState[], lineaId: string, qty: string): RowState[] {
   return prev.map((r) => (r.linea_id === lineaId ? { ...r, cantidad_disponible: qty } : r));
@@ -129,18 +153,20 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
   const queryClient = useQueryClient();
   const key = pedidoQueryOptions(pedido.id).queryKey;
 
-  const [rows, setRows] = useState<RowState[]>(() =>
-    lineas.map((l) => ({
-      linea_id: l.id,
-      estado: "ok" as StockLineaEstado,
-      cantidad_disponible: String(l.cantidad),
-    })),
-  );
+  const [rows, setRows] = useState<RowState[]>(() => lineas.map(defaultRow));
+
+  // Tras “Guardar cambios” las líneas (ids/cantidades) cambian; hay que alinear el estado local.
+  const lineasKey = lineas.map((l) => `${l.id}:${l.cantidad}`).join("|");
+  useEffect(() => {
+    setRows((prev) => syncRows(prev, lineas));
+    // lineasKey captura ids + cantidades; lineas se lee del render actual.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync solo cuando cambia el contenido
+  }, [lineasKey]);
 
   const ajustes: StockLineaAjuste[] = useMemo(
     () =>
       lineas.map((l) => {
-        const row = rows.find((r) => r.linea_id === l.id)!;
+        const row = rowFor(rows, l);
         const qty = Number(row.cantidad_disponible);
         return {
           linea_id: l.id,
@@ -150,7 +176,7 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
           unidad: l.unidad,
           estado: row.estado,
           cantidad_disponible:
-            row.estado === "no_disponible" ? 0 : row.estado === "ok" ? l.cantidad : qty,
+            row.estado === "no_disponible" ? 0 : row.estado === "ok" ? l.cantidad : Number.isFinite(qty) ? qty : 0,
         };
       }),
     [lineas, rows],
@@ -264,7 +290,7 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
       ) : null}
       <div className="space-y-3">
         {lineas.map((l) => {
-          const row = rows.find((r) => r.linea_id === l.id)!;
+          const row = rowFor(rows, l);
           return (
             <div key={l.id} className="rounded-md border bg-muted/30 p-3">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
