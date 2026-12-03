@@ -24,13 +24,16 @@ import {
   formatCantidad,
   formatDateTime,
   formatDuration,
+  formatQtyInput,
+  lineaSubtotalPedido,
+  lineaSubtotalReal,
+  pedidoMontoEsSegunPeso,
   productionDurationMs,
   type AppRole,
   type Comprobante,
   type Evento,
   type Pedido,
   type PedidoLinea,
-  formatQtyInput,
 } from "@/lib/pedidos";
 import { getSignedComprobanteUrl, type PedidoDetail } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -187,20 +190,20 @@ export function LineasPanel({ detail, role }: { detail: PedidoDetail; role: AppR
   const { pedido, lineas } = detail;
   const money = canSeeMoney(role);
   const editReal = (role === "carnicero" || role === "general") && pedido.status === "liberado_produccion";
+  const tienePeso = lineas.some((l) => l.cantidad_real != null) || pedidoMontoEsSegunPeso(pedido);
+  // Todos los roles ven cant. real cuando ya hubo pesaje (o el carnicero está verificando / editando).
   const showReal =
     editReal ||
-    lineas.some((l) => l.cantidad_real != null) ||
-    pedido.status === "stock_verificado" ||
-    Boolean(pedido.novedades_carnicero);
-  // Carnicero ve precio/subtotal cuando ya hay peso (o está verificando stock).
-  const showMoneyCols =
-    money ||
-    ((role === "carnicero" || role === "general") &&
-      (pedido.status === "verificado_comercial" || showReal));
-  const totalSegunPeso = lineas.reduce(
-    (sum, l) => sum + Math.round((l.cantidad_real ?? l.cantidad) * l.precio_unitario),
-    0,
-  );
+    tienePeso ||
+    pedido.status === "verificado_comercial" ||
+    pedido.status === "en_correccion";
+  // Comercial, Contable, General y Carnicero (en detalle) ven precios.
+  const showMoneyCols = money || role === "carnicero" || role === "general";
+  const totalPedido = lineas.reduce((sum, l) => sum + lineaSubtotalPedido(l), 0);
+  const totalReal = lineas.reduce((sum, l) => sum + lineaSubtotalReal(l), 0);
+  // PLU + Producto + Cantidad + Prep + Empaque = 5; +Cant.real; +Precio +Subtotal ped; +Precio real
+  const colCount = 5 + (showReal ? 1 : 0) + (showMoneyCols ? 2 : 0) + (showMoneyCols && showReal ? 1 : 0);
+
   return (
     <Panel title={`Líneas (${lineas.length})`}>
       <div className="-mx-4 -my-4 overflow-x-auto">
@@ -213,54 +216,75 @@ export function LineasPanel({ detail, role }: { detail: PedidoDetail; role: AppR
               {showReal && <th className="text-right">Cant. real</th>}
               <th>Preparación</th>
               <th>Empaque</th>
-              {showMoneyCols && <th className="text-right">Precio</th>}
-              {showMoneyCols && <th className="text-right">{showReal ? "Subtotal real" : "Subtotal"}</th>}
+              {showMoneyCols && <th className="text-right">Precio / u</th>}
+              {showMoneyCols && <th className="text-right">Subtotal ped.</th>}
+              {showMoneyCols && showReal && <th className="text-right">Precio real</th>}
             </tr>
           </thead>
           <tbody>
-            {lineas.map((l) => {
-              const qtyCobro = l.cantidad_real ?? l.cantidad;
-              return (
-                <tr key={l.id} className="border-b last:border-0 [&>td]:px-3 [&>td]:py-2">
-                  <td className="font-mono text-xs text-muted-foreground">{l.codigo_plu}</td>
-                  <td className="font-medium">{l.nombre}</td>
-                  <td className="whitespace-nowrap text-right font-mono">{formatCantidad(l.cantidad, l.unidad)}</td>
-                  {showReal && (
-                    <td className="text-right">
-                      {editReal ? (
-                        <div className="flex justify-end">
-                          <CantidadRealInput linea={l} />
-                        </div>
-                      ) : (
-                        <span className="font-mono">{formatCantidad(l.cantidad_real, l.unidad)}</span>
-                      )}
-                    </td>
-                  )}
-                  <td className="text-muted-foreground">{l.preparacion || "—"}</td>
-                  <td className="text-muted-foreground">{l.empaque || "—"}</td>
-                  {showMoneyCols && (
-                    <td className="whitespace-nowrap text-right tabular">{formatCOP(l.precio_unitario)}</td>
-                  )}
-                  {showMoneyCols && (
-                    <td className="whitespace-nowrap text-right tabular">
-                      {formatCOP(Math.round(qtyCobro * l.precio_unitario))}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
+            {lineas.map((l) => (
+              <tr key={l.id} className="border-b last:border-0 [&>td]:px-3 [&>td]:py-2">
+                <td className="font-mono text-xs text-muted-foreground">{l.codigo_plu}</td>
+                <td className="font-medium">{l.nombre}</td>
+                <td className="whitespace-nowrap text-right font-mono">{formatCantidad(l.cantidad, l.unidad)}</td>
+                {showReal && (
+                  <td className="whitespace-nowrap text-right font-mono font-medium">
+                    {editReal ? (
+                      <div className="flex justify-end">
+                        <CantidadRealInput linea={l} />
+                      </div>
+                    ) : l.cantidad_real != null ? (
+                      formatCantidad(l.cantidad_real, l.unidad)
+                    ) : (
+                      <span className="text-muted-foreground/60">—</span>
+                    )}
+                  </td>
+                )}
+                <td className="text-muted-foreground">{l.preparacion || "—"}</td>
+                <td className="text-muted-foreground">{l.empaque || "—"}</td>
+                {showMoneyCols && (
+                  <td className="whitespace-nowrap text-right tabular">{formatCOP(l.precio_unitario)}</td>
+                )}
+                {showMoneyCols && (
+                  <td className="whitespace-nowrap text-right tabular text-muted-foreground">
+                    {formatCOP(lineaSubtotalPedido(l))}
+                  </td>
+                )}
+                {showMoneyCols && showReal && (
+                  <td className="whitespace-nowrap text-right font-semibold tabular">
+                    {l.cantidad_real != null ? formatCOP(lineaSubtotalReal(l)) : "—"}
+                  </td>
+                )}
+              </tr>
+            ))}
           </tbody>
           {showMoneyCols ? (
             <tfoot>
-              <tr className="border-t bg-muted/30 [&>td]:px-3 [&>td]:py-2">
-                <td
-                  colSpan={5 + (showReal ? 1 : 0) + 1}
-                  className="text-right text-xs font-medium text-muted-foreground"
-                >
-                  {showReal ? "Total según peso" : "Total estimado"}
-                </td>
-                <td className="whitespace-nowrap text-right font-semibold tabular">{formatCOP(totalSegunPeso)}</td>
-              </tr>
+              {showReal ? (
+                <>
+                  <tr className="border-t bg-muted/20 [&>td]:px-3 [&>td]:py-1.5">
+                    <td colSpan={colCount - 1} className="text-right text-xs text-muted-foreground">
+                      Total pedido (nominal)
+                    </td>
+                    <td className="whitespace-nowrap text-right tabular text-muted-foreground">
+                      {formatCOP(totalPedido)}
+                    </td>
+                  </tr>
+                  <tr className="bg-muted/30 [&>td]:px-3 [&>td]:py-2">
+                    <td colSpan={colCount - 1} className="text-right text-xs font-medium text-muted-foreground">
+                      Total real (según peso)
+                    </td>
+                    <td className="whitespace-nowrap text-right font-semibold tabular">{formatCOP(totalReal)}</td>
+                  </tr>
+                </>
+              ) : (
+                <tr className="border-t bg-muted/30 [&>td]:px-3 [&>td]:py-2">
+                  <td colSpan={colCount - 1} className="text-right text-xs font-medium text-muted-foreground">
+                    Total estimado
+                  </td>
+                  <td className="whitespace-nowrap text-right font-semibold tabular">{formatCOP(totalPedido)}</td>
+                </tr>
+              )}
             </tfoot>
           ) : null}
         </table>
@@ -269,18 +293,32 @@ export function LineasPanel({ detail, role }: { detail: PedidoDetail; role: AppR
   );
 }
 
-export function MontosPanel({ pedido, tienePesoReal }: { pedido: Pedido; tienePesoReal?: boolean }) {
-  const diff = pedido.monto_pagado != null ? pedido.monto_pagado - pedido.monto_estimado : null;
-  const segunPeso =
-    Boolean(tienePesoReal) ||
-    Boolean(pedido.novedades_carnicero) ||
-    ["stock_verificado", "pago_solicitado", "comprobante_recibido", "en_correccion"].includes(pedido.status);
+export function MontosPanel({
+  pedido,
+  lineas,
+  tienePesoReal,
+}: {
+  pedido: Pedido;
+  lineas?: PedidoLinea[];
+  tienePesoReal?: boolean;
+}) {
+  const segunPeso = Boolean(tienePesoReal) || pedidoMontoEsSegunPeso(pedido);
+  const totalNominal = lineas?.reduce((sum, l) => sum + lineaSubtotalPedido(l), 0);
+  const totalReal = lineas?.reduce((sum, l) => sum + lineaSubtotalReal(l), 0);
+  const valorCobrar = segunPeso ? (totalReal ?? pedido.monto_estimado) : pedido.monto_estimado;
+  const diff = pedido.monto_pagado != null ? pedido.monto_pagado - valorCobrar : null;
   return (
     <Panel title="Montos">
       <dl className="space-y-2 text-sm">
+        {segunPeso && totalNominal != null && totalNominal !== valorCobrar ? (
+          <div className="flex justify-between">
+            <dt className="text-muted-foreground">Pedido (nominal)</dt>
+            <dd className="tabular text-muted-foreground">{formatCOP(totalNominal)}</dd>
+          </div>
+        ) : null}
         <div className="flex justify-between">
-          <dt className="text-muted-foreground">{segunPeso ? "Valor a cobrar (según peso)" : "Estimado"}</dt>
-          <dd className="font-semibold tabular">{formatCOP(pedido.monto_estimado)}</dd>
+          <dt className="text-muted-foreground">{segunPeso ? "Valor real a cobrar" : "Estimado"}</dt>
+          <dd className="font-semibold tabular">{formatCOP(valorCobrar)}</dd>
         </div>
         <div className="flex justify-between">
           <dt className="text-muted-foreground">Pagado</dt>

@@ -64,8 +64,11 @@ function PedidoDetailPage() {
   const { pedido } = detail;
   const editable = canEditPedido(me.role, pedido.status);
   const money = canSeeMoney(me.role);
-  const tienePesoReal = detail.lineas.some((l) => l.cantidad_real != null);
-  const showMontos = money || (me.role === "carnicero" && tienePesoReal);
+  const tienePesoReal =
+    detail.lineas.some((l) => l.cantidad_real != null) || Boolean(pedido.novedades_carnicero);
+  // Comercial, Contable, General siempre; Carnicero cuando ya hay peso o está verificando.
+  const showMontos =
+    money || me.role === "carnicero" || me.role === "general";
 
   return (
     <RoleLayout me={me}>
@@ -89,7 +92,9 @@ function PedidoDetailPage() {
             <NotasPanel pedido={pedido} role={me.role} />
           </div>
           <div className="space-y-4">
-            {showMontos && <MontosPanel pedido={pedido} tienePesoReal={tienePesoReal} />}
+            {showMontos && (
+              <MontosPanel pedido={pedido} lineas={detail.lineas} tienePesoReal={tienePesoReal} />
+            )}
             {money && <ComprobantesPanel comprobantes={detail.comprobantes} />}
             <Timeline eventos={detail.eventos} />
           </div>

@@ -11,7 +11,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { isDemoMode } from "@/lib/demo-mode";
 import { demoRegistrarComprobante, demoTransicionar } from "@/lib/demo-store";
-import { allowedTransitions, errorMessage, formatCOP, type AppRole, type Pedido, type PedidoStatus } from "@/lib/pedidos";
+import {
+  allowedTransitions,
+  errorMessage,
+  formatCOP,
+  pedidoMontoEsSegunPeso,
+  type AppRole,
+  type Pedido,
+  type PedidoStatus,
+} from "@/lib/pedidos";
 import { configPagoQueryOptions, pedidoQueryOptions, type PedidoDetail } from "@/lib/queries";
 
 type ActionDef = {
@@ -386,7 +394,10 @@ function ActionDialogBody({
         <div>
           <Label htmlFor="a-monto">Monto pagado (COP)</Label>
           <Input id="a-monto" type="number" min="0" step="100" value={monto} onChange={(e) => setMonto(e.target.value)} />
-          <p className="mt-1 text-xs text-muted-foreground">Monto estimado del pedido: {formatCOP(pedido.monto_estimado)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {pedidoMontoEsSegunPeso(pedido) ? "Valor real a cobrar (según peso)" : "Monto estimado del pedido"}:{" "}
+            {formatCOP(pedido.monto_estimado)}
+          </p>
         </div>
       )}
       {action.note && (

@@ -156,9 +156,32 @@ export function allowedTransitions(role: AppRole | null | undefined, from: Pedid
   return TRANSITIONS.filter((t) => t.from === from && canTransition(role, t.from, t.to));
 }
 
-/** Prices are hidden from the butcher. */
+/** Prices are hidden from the butcher in generic lists; detail/stock shows weighed totals. */
 export function canSeeMoney(role: AppRole | null | undefined) {
   return role === "general" || role === "comercial" || role === "contable";
+}
+
+/** El monto_estimado ya refleja el peso del carnicero. */
+export function pedidoMontoEsSegunPeso(p: Pick<Pedido, "status" | "novedades_carnicero">) {
+  if (p.novedades_carnicero) return true;
+  return (
+    p.status === "stock_verificado" ||
+    p.status === "pago_solicitado" ||
+    p.status === "comprobante_recibido" ||
+    p.status === "liberado_produccion" ||
+    p.status === "listo_despacho" ||
+    p.status === "notificado_cliente" ||
+    p.status === "archivado"
+  );
+}
+
+export function lineaSubtotalPedido(l: Pick<PedidoLinea, "cantidad" | "precio_unitario">) {
+  return Math.round(l.cantidad * l.precio_unitario);
+}
+
+export function lineaSubtotalReal(l: Pick<PedidoLinea, "cantidad" | "cantidad_real" | "precio_unitario">) {
+  const qty = l.cantidad_real != null ? l.cantidad_real : l.cantidad;
+  return Math.round(qty * l.precio_unitario);
 }
 
 export function canEditPedido(role: AppRole | null | undefined, status: PedidoStatus) {

@@ -3,10 +3,22 @@ import { Bot, ChevronRight, Inbox, UserRound } from "lucide-react";
 import { StatusBadge } from "./status-badge";
 import { LiveTimer } from "./live-timer";
 import { EmptyState } from "./page";
-import { formatCOP, formatDateTime, formatDuration, ORIGEN_LABEL, productionDurationMs, type Pedido } from "@/lib/pedidos";
+import {
+  formatCOP,
+  formatDateTime,
+  formatDuration,
+  ORIGEN_LABEL,
+  pedidoMontoEsSegunPeso,
+  productionDurationMs,
+  type Pedido,
+} from "@/lib/pedidos";
 import { cn } from "@/lib/utils";
 
 export type TimerMode = "cola" | "produccion" | "duracion" | "ninguno";
+
+function montoLabel(p: Pedido) {
+  return pedidoMontoEsSegunPeso(p) ? "Valor real" : "Monto est.";
+}
 
 export function PedidosTable({
   pedidos,
@@ -29,6 +41,8 @@ export function PedidosTable({
   }
   const open = (id: string) => navigate({ to: "/pedidos/$id", params: { id } });
   const timerHeader = timer === "produccion" ? "Cronómetro" : timer === "duracion" ? "Producción" : "En cola";
+  const anySegunPeso = pedidos.some((p) => pedidoMontoEsSegunPeso(p));
+  const moneyHeader = anySegunPeso ? "Valor / monto" : "Monto est.";
 
   const timerCell = (p: Pedido) => {
     if (timer === "produccion")
@@ -50,7 +64,7 @@ export function PedidosTable({
               <th>Cliente</th>
               <th>Teléfono</th>
               <th>Origen</th>
-              {showMoney && <th className="text-right">Monto est.</th>}
+              {showMoney && <th className="text-right">{moneyHeader}</th>}
               <th>Estado</th>
               <th>Creado</th>
               {timer !== "ninguno" && <th className="text-right">{timerHeader}</th>}
@@ -73,7 +87,16 @@ export function PedidosTable({
                     {ORIGEN_LABEL[p.origen]}
                   </span>
                 </td>
-                {showMoney && <td className="whitespace-nowrap text-right tabular">{formatCOP(p.monto_estimado)}</td>}
+                {showMoney && (
+                  <td className="whitespace-nowrap text-right tabular">
+                    <span className="font-medium">{formatCOP(p.monto_estimado)}</span>
+                    {pedidoMontoEsSegunPeso(p) ? (
+                      <span className="mt-0.5 block text-[10px] font-normal uppercase tracking-wide text-muted-foreground">
+                        {montoLabel(p)}
+                      </span>
+                    ) : null}
+                  </td>
+                )}
                 <td>
                   <StatusBadge status={p.status} />
                 </td>
@@ -104,7 +127,12 @@ export function PedidosTable({
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="font-mono">{p.cliente_telefono ?? "—"}</span>
                 <span>{ORIGEN_LABEL[p.origen]}</span>
-                {showMoney && <span className="tabular text-foreground">{formatCOP(p.monto_estimado)}</span>}
+                {showMoney && (
+                  <span className="tabular text-foreground">
+                    {formatCOP(p.monto_estimado)}
+                    {pedidoMontoEsSegunPeso(p) ? " · real" : ""}
+                  </span>
+                )}
               </div>
               {timer !== "ninguno" && (
                 <div className="mt-2 flex items-center justify-between border-t pt-2 text-xs">
