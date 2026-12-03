@@ -31,22 +31,19 @@ bun run dev   # http://localhost:8080
 Cliente (bot) → capturado
   → ① Comercial verifica → verificado_comercial
   → ② Carnicero confirma stock
-       · Todo OK → stock_verificado → Comercial
-       · Hay menos / no hay → en_correccion → Comercial ajusta y reenvía
-  → ③ Comercial envía recibo (WhatsApp) → pago_solicitado
-  → ④ Comercial marca «Ya pagó» → liberado_produccion
-       · Carnicero corta
-       · Contable registra el ingreso
-  → ⑤ Carnicero listo → Contable archiva
+       · Todo OK → stock_verificado → Contable
+       · Hay menos / no hay → en_correccion → Comercial (contacta al cliente,
+         edita el pedido y «Reenviar a carnicero»)
+  → ③ Contable cobra y valida pago → liberado_produccion
+  → ④ Carnicero produce → listo_despacho
+  → ⑤ Contable notifica y archiva
 ```
 
-| Paso | Rol | Resultado |
-|------|-----|-----------|
+| Verificación | Rol | Resultado |
+|--------------|-----|-----------|
 | Datos del pedido | Comercial | `verificado_comercial` |
-| Stock | Carnicero | OK → Comercial cobra; faltantes → Comercial ajusta |
-| Recibo + pago | Comercial | libera a corte |
-| Corte | Carnicero | `listo_despacho` |
-| Ingreso | Contable | registra ingreso contable |
+| Stock por producto | Carnicero | OK → Contable; faltantes → Comercial ajusta |
+| Pago | Contable | libera a producción |
 
 Detalle completo en el [README del monorepo](../README.md#flujo-de-compra-y-verificaciones-oficial).
 
