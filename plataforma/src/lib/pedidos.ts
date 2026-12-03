@@ -199,18 +199,18 @@ export function formatCOP(n: number | null | undefined) {
 
 export function formatCantidad(n: number | null | undefined, unidad?: Unidad) {
   if (n == null) return "—";
-  // KG: siempre 3 decimales (peso de balanza). UND: enteros.
+  // KG: 2 decimales (como en balanza: 3.80 → 3,80). UND: enteros.
   const s = new Intl.NumberFormat("es-CO", {
-    minimumFractionDigits: unidad === "KG" ? 3 : 0,
-    maximumFractionDigits: unidad === "KG" ? 3 : 0,
+    minimumFractionDigits: unidad === "KG" ? 2 : 0,
+    maximumFractionDigits: unidad === "KG" ? 2 : 0,
   }).format(n);
   return unidad ? `${s} ${unidad === "KG" ? "kg" : "und"}` : s;
 }
 
-/** Valor numérico para inputs (punto decimal, sin unidad). KG siempre con 3 decimales. */
+/** Valor numérico para inputs (punto decimal, sin unidad). KG con 2 decimales. */
 export function formatQtyInput(n: number, unidad?: Unidad) {
   if (unidad === "UND") return String(Math.round(n));
-  return n.toFixed(3);
+  return n.toFixed(2);
 }
 
 /** "1 h 05 min", "12 min", "45 s" */
