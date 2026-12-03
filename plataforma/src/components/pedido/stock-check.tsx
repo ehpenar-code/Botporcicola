@@ -330,9 +330,16 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
       <div className="mt-4 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
         <p className="mb-1 flex items-center gap-1.5 font-medium text-amber-900">
           <AlertTriangle className="size-3.5" />
-          Mensaje que recibirá el cliente
+          Resumen al confirmar
         </p>
-        <pre className="whitespace-pre-wrap font-sans text-muted-foreground">{mensajePreview}</pre>
+        <p className="text-muted-foreground">
+          {hayProblemas
+            ? "El pedido volverá a Comercial (Por ajustar) para que contacten al cliente y editen cantidades o productos. No se envía WhatsApp automático."
+            : "Todo OK: el pedido pasa a Contable para solicitar el pago."}
+        </p>
+        {hayProblemas ? (
+          <pre className="mt-2 whitespace-pre-wrap font-sans text-muted-foreground">{novedades}</pre>
+        ) : null}
       </div>
 
       <div className="mt-4 flex justify-end">
