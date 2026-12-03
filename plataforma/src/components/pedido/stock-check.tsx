@@ -6,10 +6,18 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { isDemoMode } from "@/lib/demo-mode";
 import { demoVerificarStock } from "@/lib/demo-store";
-import { errorMessage, formatCantidad, type AppRole, type PedidoLinea } from "@/lib/pedidos";
+import {
+  errorMessage,
+  formatCantidad,
+  PREFERENCIA_PESO_HINT,
+  PREFERENCIA_PESO_LABEL,
+  type AppRole,
+  type PedidoLinea,
+} from "@/lib/pedidos";
 import { pedidoQueryOptions, type PedidoDetail } from "@/lib/queries";
 import {
   buildNovedadesStock,
+  sugerenciasCantidadDisponible,
   sugerenciasCantidadMenor,
   type StockLineaAjuste,
   type StockLineaEstado,
@@ -35,9 +43,7 @@ function syncRows(prev: RowState[], lineas: PedidoLinea[]): RowState[] {
   return lineas.map((l) => {
     const existing = prev.find((r) => r.linea_id === l.id);
     if (!existing) return defaultRow(l);
-    if (existing.estado === "ok") {
-      return { ...existing, cantidad_disponible: String(l.cantidad) };
-    }
+    // Conserva lo digitado (peso real / hay menos); solo crea fila si la línea es nueva.
     return existing;
   });
 }
@@ -66,34 +72,57 @@ function backspaceQty(current: string): string {
   return current.slice(0, -1);
 }
 
-function CantidadMenorPicker({
+function CantidadRealPicker({
+  mode,
   lineaId,
   pedida,
   unidad,
   value,
   onChange,
+  porDebajo,
 }: {
+  mode: "ok" | "cantidad_menor";
   lineaId: string;
   pedida: number;
   unidad: "KG" | "UND";
   value: string;
   onChange: (next: string) => void;
+  porDebajo?: boolean;
 }) {
-  const presets = useMemo(() => sugerenciasCantidadMenor(pedida, unidad), [pedida, unidad]);
+  const presets = useMemo(() => {
+    if (mode === "cantidad_menor") return sugerenciasCantidadMenor(pedida, unidad);
+    if (porDebajo) {
+      // Incluye el nominal (tope) + opciones menores
+      return [...new Set([pedida, ...sugerenciasCantidadMenor(pedida, unidad)])]
+        .filter((n) => n > 0 && n <= pedida)
+        .sort((a, b) => a - b)
+        .slice(-6);
+    }
+    return sugerenciasCantidadDisponible(pedida, unidad);
+  }, [mode, pedida, unidad, porDebajo]);
   const selected = Number(value);
-  const pad = unidad === "UND" ? ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"] : ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
+  const pad =
+    unidad === "UND"
+      ? ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"]
+      : ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
 
   return (
     <div className="mt-3 space-y-3 rounded-md border bg-background p-3">
       <div className="flex items-end justify-between gap-2">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Cantidad disponible</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {mode === "ok" ? "Cantidad real pesada" : "Cantidad disponible"}
+          </p>
           <p className="text-3xl font-semibold tabular-nums leading-none">
             {value === "" ? "—" : value}
             <span className="ml-1 text-base font-medium text-muted-foreground">{unidad}</span>
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Pedido: {formatCantidad(pedida, unidad)} · debe ser menor
+            {mode === "ok"
+              ? porDebajo
+                ? `Pedido: ${formatCantidad(pedida, unidad)} · no te pases de ese peso`
+                : `Pedido: ${formatCantidad(pedida, unidad)} · ingresa lo que marca la balanza`
+              : `Pedido: ${formatCantidad(pedida, unidad)} · debe ser menor`}
           </p>
         </div>
       </div>
@@ -126,7 +155,7 @@ function CantidadMenorPicker({
         <div className="grid grid-cols-3 gap-2">
           {pad.map((key) => (
             <Button
-              key={`${lineaId}-${key}`}
+              key={`${lineaId}-${mode}-${key}`}
               type="button"
               size="lg"
               variant={key === "C" || key === "⌫" ? "secondary" : "outline"}
@@ -176,7 +205,7 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
           unidad: l.unidad,
           estado: row.estado,
           cantidad_disponible:
-            row.estado === "no_disponible" ? 0 : row.estado === "ok" ? l.cantidad : Number.isFinite(qty) ? qty : 0,
+            row.estado === "no_disponible" ? 0 : Number.isFinite(qty) && qty > 0 ? qty : 0,
         };
       }),
     [lineas, rows],
@@ -187,7 +216,23 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
 
   const mutation = useMutation({
     mutationFn: async () => {
+      const pref = pedido.preferencia_peso;
       for (const a of ajustes) {
+        if (a.estado === "ok") {
+          if (!(a.cantidad_disponible > 0)) {
+            throw new Error(`Indica la cantidad real pesada para ${a.nombre}`);
+          }
+          if (pref === "por_debajo" && a.cantidad_disponible > a.cantidad_pedida) {
+            throw new Error(
+              `El cliente pidió peso por debajo del nominal. Para ${a.nombre} no te pases de ${formatCantidad(a.cantidad_pedida, a.unidad)}.`,
+            );
+          }
+          if (pref !== "por_debajo" && a.cantidad_disponible < a.cantidad_pedida) {
+            throw new Error(
+              `Para ${a.nombre} la cantidad pesada es menor a la pedida. Usa «Hay menos» en lugar de Disponible.`,
+            );
+          }
+        }
         if (a.estado === "cantidad_menor") {
           if (!(a.cantidad_disponible > 0 && a.cantidad_disponible < a.cantidad_pedida)) {
             throw new Error(`Indica una cantidad menor a la pedida para ${a.nombre}`);
@@ -280,9 +325,25 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
         Verificar disponibilidad de stock
       </h3>
       <p className="mb-4 text-sm text-muted-foreground">
-        Marca qué productos no hay o de cuáles hay menos. Si todo está OK, pasa a Contable. Si hay faltantes, vuelve a
-        Comercial para que contacten al cliente y ajusten el pedido (sin WhatsApp automático).
+        En <strong>Disponible</strong>, ingresa la cantidad real pesada en la balanza. Usa <strong>Hay menos</strong>{" "}
+        si no alcanza lo pedido, o <strong>No hay</strong> si falta el producto. Si todo está OK, pasa a Contable; si
+        hay faltantes, vuelve a Comercial.
       </p>
+      {pedido.preferencia_peso ? (
+        <div
+          className={cn(
+            "mb-4 rounded-md border px-3 py-2 text-sm",
+            pedido.preferencia_peso === "por_debajo"
+              ? "border-amber-500/40 bg-amber-500/10 text-amber-950"
+              : "border-sky-500/40 bg-sky-500/10 text-sky-950",
+          )}
+        >
+          <p className="font-semibold">
+            Preferencia del cliente: {PREFERENCIA_PESO_LABEL[pedido.preferencia_peso]}
+          </p>
+          <p className="mt-0.5 text-sm opacity-90">{PREFERENCIA_PESO_HINT[pedido.preferencia_peso]}</p>
+        </div>
+      ) : null}
       {hayProblemas ? (
         <p className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-amber-950">
           Hay novedades: al confirmar, el pedido irá a <strong>Comercial → Por ajustar</strong>.
@@ -339,13 +400,15 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
                   </Button>
                 ))}
               </div>
-              {row.estado === "cantidad_menor" && (
-                <CantidadMenorPicker
+              {(row.estado === "ok" || row.estado === "cantidad_menor") && (
+                <CantidadRealPicker
+                  mode={row.estado}
                   lineaId={l.id}
                   pedida={l.cantidad}
                   unidad={l.unidad}
                   value={row.cantidad_disponible}
                   onChange={(next) => setRows((prev) => setQty(prev, l.id, next))}
+                  porDebajo={pedido.preferencia_peso === "por_debajo"}
                 />
               )}
             </div>

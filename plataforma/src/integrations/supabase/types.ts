@@ -191,6 +191,7 @@ export type Database = {
           novedades_carnicero: string | null
           origen: Database["public"]["Enums"]["pedido_origen"]
           payment_requested_at: string | null
+          preferencia_peso: Database["public"]["Enums"]["preferencia_peso"] | null
           prep_done_at: string | null
           proof_received_at: string | null
           released_at: string | null
@@ -219,6 +220,7 @@ export type Database = {
           novedades_carnicero?: string | null
           origen?: Database["public"]["Enums"]["pedido_origen"]
           payment_requested_at?: string | null
+          preferencia_peso?: Database["public"]["Enums"]["preferencia_peso"] | null
           prep_done_at?: string | null
           proof_received_at?: string | null
           released_at?: string | null
@@ -247,6 +249,7 @@ export type Database = {
           novedades_carnicero?: string | null
           origen?: Database["public"]["Enums"]["pedido_origen"]
           payment_requested_at?: string | null
+          preferencia_peso?: Database["public"]["Enums"]["preferencia_peso"] | null
           prep_done_at?: string | null
           proof_received_at?: string | null
           released_at?: string | null
@@ -363,6 +366,7 @@ export type Database = {
           p_lineas?: Json
           p_notas_comercial?: string
           p_pedido: string
+          p_preferencia_peso?: Database["public"]["Enums"]["preferencia_peso"] | null
         }
         Returns: {
           archived_at: string | null
@@ -416,6 +420,7 @@ export type Database = {
           p_lineas: Json
           p_notas?: string
           p_origen: Database["public"]["Enums"]["pedido_origen"]
+          p_preferencia_peso?: Database["public"]["Enums"]["preferencia_peso"] | null
         }
         Returns: {
           archived_at: string | null
@@ -588,6 +593,7 @@ export type Database = {
       app_role: "general" | "comercial" | "contable" | "carnicero"
       comprobante_resultado: "pendiente" | "aceptado" | "rechazado"
       pedido_origen: "bot" | "comercial_manual"
+      preferencia_peso: "por_debajo" | "por_encima"
       pedido_status:
         | "capturado"
         | "verificado_comercial"
@@ -732,6 +738,7 @@ export const Constants = {
       app_role: ["general", "comercial", "contable", "carnicero"],
       comprobante_resultado: ["pendiente", "aceptado", "rechazado"],
       pedido_origen: ["bot", "comercial_manual"],
+      preferencia_peso: ["por_debajo", "por_encima"],
       pedido_status: [
         "capturado",
         "verificado_comercial",

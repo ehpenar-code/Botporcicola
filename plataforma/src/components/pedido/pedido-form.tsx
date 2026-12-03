@@ -5,7 +5,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CATALOGO, formatCOP, type Unidad } from "@/lib/pedidos";
+import {
+  CATALOGO,
+  formatCOP,
+  PREFERENCIA_PESO_HINT,
+  PREFERENCIA_PESO_LABEL,
+  type PreferenciaPeso,
+  type Unidad,
+} from "@/lib/pedidos";
+import { cn } from "@/lib/utils";
 
 export type ClienteForm = {
   cliente_nombre: string;
@@ -26,7 +34,12 @@ export type LineaForm = {
   precio_unitario: number;
 };
 
-export type PedidoFormValue = { cliente: ClienteForm; lineas: LineaForm[]; notas: string };
+export type PedidoFormValue = {
+  cliente: ClienteForm;
+  lineas: LineaForm[];
+  notas: string;
+  preferencia_peso: PreferenciaPeso | null;
+};
 
 export const emptyCliente: ClienteForm = {
   cliente_nombre: "",
@@ -66,6 +79,7 @@ export function PedidoForm({
   const [cliente, setCliente] = useState(initial.cliente);
   const [lineas, setLineas] = useState<LineaForm[]>(initial.lineas.length ? initial.lineas : [lineaFromCatalog("PLU-201")]);
   const [notas, setNotas] = useState(initial.notas);
+  const [preferenciaPeso, setPreferenciaPeso] = useState<PreferenciaPeso | null>(initial.preferencia_peso);
   const [error, setError] = useState<string | null>(null);
 
   const total = lineas.reduce((acc, l) => acc + Math.round((Number(l.cantidad) || 0) * (Number(l.precio_unitario) || 0)), 0);
@@ -77,8 +91,9 @@ export function PedidoForm({
     if (!cliente.cliente_nombre.trim()) return setError("Escribe el nombre del cliente.");
     if (lineas.length === 0) return setError("Agrega al menos un producto.");
     if (lineas.some((l) => !(Number(l.cantidad) > 0))) return setError("Todas las cantidades deben ser mayores a cero.");
+    if (!preferenciaPeso) return setError("Indica si el cliente quiere el peso por debajo o por encima del nominal.");
     setError(null);
-    onSubmit({ cliente, lineas, notas });
+    onSubmit({ cliente, lineas, notas, preferencia_peso: preferenciaPeso });
   }
 
   return (
@@ -181,6 +196,32 @@ export function PedidoForm({
         <p className="mt-2 text-right text-sm">
           Total estimado: <span className="font-semibold tabular">{formatCOP(total)}</span>
         </p>
+      </fieldset>
+
+      <fieldset>
+        <legend className="label-caps mb-2">Preferencia de peso *</legend>
+        <p className="mb-3 text-sm text-muted-foreground">
+          Indica qué pidió el cliente sobre el peso real al cortar. El Carnicero lo verá al verificar stock.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(["por_debajo", "por_encima"] as const).map((opt) => {
+            const active = preferenciaPeso === opt;
+            return (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => setPreferenciaPeso(opt)}
+                className={cn(
+                  "rounded-md border px-3 py-3 text-left transition-colors",
+                  active ? "border-primary bg-primary/10 ring-1 ring-primary" : "bg-background hover:bg-muted/50",
+                )}
+              >
+                <p className="text-sm font-semibold text-foreground">{PREFERENCIA_PESO_LABEL[opt]}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{PREFERENCIA_PESO_HINT[opt]}</p>
+              </button>
+            );
+          })}
+        </div>
       </fieldset>
 
       <div>

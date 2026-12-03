@@ -37,20 +37,48 @@ function ContablePage() {
         value: "cobrar",
         label: "Por revisar / cobrar",
         count: filter(COBRAR).length,
-        hint: "Solo pedidos con stock ya confirmado por el Carnicero.",
-        content: <PedidosTable pedidos={filter(COBRAR)} emptyTitle="Nada por cobrar" emptyDescription="Cuando el Carnicero confirme disponibilidad, aparecerán aquí." />,
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Stock ya confirmado: toca pedir el pago.</p>
+            <p>
+              El Carnicero dijo que hay producto. Revisa el monto, envía al cliente el recibo (cuenta / QR) y solicita
+              el pago. Sin esto no se libera el corte.
+            </p>
+          </>
+        ),
+        content: (
+          <PedidosTable
+            pedidos={filter(COBRAR)}
+            emptyTitle="Nada por cobrar"
+            emptyDescription="Cuando el Carnicero confirme disponibilidad, aparecerán aquí."
+          />
+        ),
       },
       {
         value: "pago",
         label: "Esperando / validar pago",
         count: filter(PAGO).length,
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Recibo enviado; esperas o validas el pago.</p>
+            <p>
+              Cuando el cliente pague (o adjunte comprobante), valida el monto y libera a producción. Si el
+              comprobante no cuadra, recházalo para pedir otro.
+            </p>
+          </>
+        ),
         content: <PedidosTable pedidos={filter(PAGO)} emptyTitle="Sin pagos pendientes" />,
       },
       {
         value: "prod",
         label: "En producción",
         count: filter(PRODUCCION).length,
-        hint: "Cronómetro desde que liberaste el pedido al carnicero.",
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Ya liberaste; el Carnicero está cortando.</p>
+            <p>Solo seguimiento. El cronómetro corre desde que liberaste el pedido.</p>
+          </>
+        ),
         content: (
           <PedidosTable
             pedidos={filter(PRODUCCION)}
@@ -63,12 +91,24 @@ function ContablePage() {
         value: "cerrar",
         label: "Por cerrar",
         count: filter(CERRAR).length,
+        hint: (
+          <>
+            <p className="font-medium text-foreground">El Carnicero ya marcó listo para despacho.</p>
+            <p>Notifica al cliente y archiva el pedido para cerrar el ciclo.</p>
+          </>
+        ),
         content: <PedidosTable pedidos={filter(CERRAR)} emptyTitle="Nada por cerrar" />,
       },
       {
         value: "procesados",
         label: "Trabajos procesados",
         count: filter(PROCESADOS).length,
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Pedidos archivados.</p>
+            <p>Consulta histórica: el flujo ya terminó.</p>
+          </>
+        ),
         content: (
           <PedidosTable
             pedidos={filter(PROCESADOS)}
@@ -84,7 +124,7 @@ function ContablePage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Contable"
-        description="Revisas montos, solicitas y validas el pago, y liberas la producción."
+        description="Tras el stock OK: solicitas el pago, lo validas y liberas el corte. Al final notificas y archivas."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>

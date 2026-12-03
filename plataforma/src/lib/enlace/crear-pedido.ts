@@ -77,6 +77,7 @@ async function crearEnDemo(body: EnlacePedidoBody) {
     notas_comercial: buildNotasComercial(body),
     notas_contable: null,
     novedades_carnicero: null,
+    preferencia_peso: null,
     verified_at: null,
     payment_requested_at: null,
     proof_received_at: null,

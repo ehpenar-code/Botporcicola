@@ -4,7 +4,18 @@ export type AppRole = Database["public"]["Enums"]["app_role"];
 export type PedidoStatus = Database["public"]["Enums"]["pedido_status"];
 export type PedidoOrigen = Database["public"]["Enums"]["pedido_origen"];
 export type Unidad = Database["public"]["Enums"]["unidad_medida"];
+export type PreferenciaPeso = Database["public"]["Enums"]["preferencia_peso"];
 export type Pedido = Database["public"]["Tables"]["pedidos"]["Row"];
+
+export const PREFERENCIA_PESO_LABEL: Record<PreferenciaPeso, string> = {
+  por_debajo: "Por debajo del nominal",
+  por_encima: "Por encima del nominal",
+};
+
+export const PREFERENCIA_PESO_HINT: Record<PreferenciaPeso, string> = {
+  por_debajo: "El cliente no quiere que se pasen del peso pedido (ej. máximo 5 kg).",
+  por_encima: "El cliente acepta que el peso real quede un poco por encima del pedido.",
+};
 export type PedidoLinea = Database["public"]["Tables"]["pedido_lineas"]["Row"];
 export type Comprobante = Database["public"]["Tables"]["pedido_comprobantes"]["Row"];
 export type Evento = Database["public"]["Tables"]["pedido_eventos"]["Row"];

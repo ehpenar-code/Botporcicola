@@ -54,6 +54,16 @@ function ComercialPage() {
         value: "verificar",
         label: "Por verificar",
         count: verificar.length,
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Pedidos nuevos que aún no has revisado.</p>
+            <p>
+              Llegan del bot de WhatsApp o de una captura manual. Abre cada uno, revisa cliente, productos y
+              cantidades. Si todo cuadra, márcalo como verificado para que pase al Carnicero. Si está mal, recházalo o
+              mándalo a corrección.
+            </p>
+          </>
+        ),
         content: (
           <PedidosTable
             pedidos={verificar}
@@ -66,7 +76,15 @@ function ComercialPage() {
         value: "ajustar",
         label: "Por ajustar",
         count: ajustar.length,
-        hint: "Carnicero reportó faltantes. Contacta al cliente, edita el pedido y reenvíalo al Carnicero.",
+        hint: (
+          <>
+            <p className="font-medium text-foreground">El Carnicero encontró faltantes de stock.</p>
+            <p>
+              Aquí aparecen pedidos donde dijo «hay menos» o «no hay». Contacta al cliente, edita cantidades o quita
+              productos, y luego pulsa «Reenviar a carnicero» para que vuelva a confirmar disponibilidad.
+            </p>
+          </>
+        ),
         content: (
           <PedidosTable
             pedidos={ajustar}
@@ -79,7 +97,15 @@ function ComercialPage() {
         value: "verificados",
         label: "Verificados",
         count: verificados.length,
-        hint: "Ya los marcaste como verificados. El Carnicero confirma el stock después.",
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Ya los aprobaste; ahora esperan stock.</p>
+            <p>
+              Tu revisión terminó. El Carnicero debe confirmar si hay producto. No cobras ni cortas desde aquí: solo
+              esperas. Si el Carnicero reporta faltantes, el pedido volverá a «Por ajustar».
+            </p>
+          </>
+        ),
         content: (
           <PedidosTable
             pedidos={verificados}
@@ -92,12 +118,30 @@ function ComercialPage() {
         value: "proceso",
         label: "En proceso",
         count: proceso.length,
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Pedidos que ya salieron de tu cola activa.</p>
+            <p>
+              Están en cobro (Contable), corte (Carnicero) o casi listos. Sirve para seguimiento: aquí no tienes que
+              verificar ni ajustar. Si necesitas actuar, abre el pedido y mira las acciones disponibles.
+            </p>
+          </>
+        ),
         content: <PedidosTable pedidos={proceso} emptyTitle="Nada en proceso" timer="cola" />,
       },
       {
         value: "historico",
         label: "Histórico",
         count: historico.length,
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Pedidos ya cerrados.</p>
+            <p>
+              Archivados (terminaron bien), rechazados o cancelados. Solo consulta: no cambian de estado desde esta
+              pestaña.
+            </p>
+          </>
+        ),
         content: <PedidosTable pedidos={historico} timer="ninguno" emptyTitle="Sin histórico aún" />,
       },
     ];
@@ -107,7 +151,7 @@ function ComercialPage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Comercial"
-        description="Verifica lo capturado y ajusta pedidos con faltantes de stock. No cobras ni liberas producción."
+        description="Tu trabajo: revisar pedidos nuevos y ajustar los que tienen faltantes de stock. El cobro lo hace Contable; el corte, el Carnicero."
         actions={
           <>
             <CrearPedidoDemoButton />

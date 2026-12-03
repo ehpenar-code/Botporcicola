@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-export type QueueDef = { value: string; label: string; count: number; content: ReactNode; hint?: string };
+export type QueueDef = { value: string; label: string; count: number; content: ReactNode; hint?: ReactNode };
 
 export function QueueTabs({ queues, value, onChange }: { queues: QueueDef[]; value: string; onChange: (v: string) => void }) {
   return (
@@ -22,7 +22,7 @@ export function QueueTabs({ queues, value, onChange }: { queues: QueueDef[]; val
       </div>
       {queues.map((q) => (
         <TabsContent key={q.value} value={q.value} className="mt-4">
-          {q.hint && <p className="mb-3 text-sm text-muted-foreground">{q.hint}</p>}
+          {q.hint ? <div className="mb-3 max-w-3xl space-y-1 text-sm text-muted-foreground">{q.hint}</div> : null}
           {q.content}
         </TabsContent>
       ))}

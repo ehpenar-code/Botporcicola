@@ -105,6 +105,14 @@ export function ClientePanel({ pedido, editable, onEdit }: { pedido: Pedido; edi
     ["Barrio", pedido.cliente_barrio],
     ["Ciudad", pedido.cliente_ciudad],
     ["Chat WhatsApp", pedido.cliente_chat_id],
+    [
+      "Preferencia de peso",
+      pedido.preferencia_peso === "por_debajo"
+        ? "Por debajo del nominal (no pasarse)"
+        : pedido.preferencia_peso === "por_encima"
+          ? "Por encima del nominal (puede pasarse)"
+          : null,
+    ],
   ];
   return (
     <Panel
@@ -438,7 +446,13 @@ export function EditPedidoDialog({ detail, open, onOpenChange }: { detail: Pedid
   const m = useMutation({
     mutationFn: async (v: PedidoFormValue) => {
       if (isDemoMode()) {
-        demoActualizarPedido(pedido.id, v.cliente as Record<string, string>, lineasToPayload(v.lineas), v.notas);
+        demoActualizarPedido(
+          pedido.id,
+          v.cliente as Record<string, string>,
+          lineasToPayload(v.lineas),
+          v.notas,
+          v.preferencia_peso,
+        );
         return;
       }
       const { error } = await supabase.rpc("actualizar_pedido", {
@@ -446,6 +460,7 @@ export function EditPedidoDialog({ detail, open, onOpenChange }: { detail: Pedid
         p_cliente: v.cliente,
         p_lineas: lineasToPayload(v.lineas),
         p_notas_comercial: v.notas,
+        p_preferencia_peso: v.preferencia_peso,
       });
       if (error) throw error;
     },
@@ -485,6 +500,7 @@ export function EditPedidoDialog({ detail, open, onOpenChange }: { detail: Pedid
                 precio_unitario: l.precio_unitario,
               })),
               notas: pedido.notas_comercial ?? "",
+              preferencia_peso: pedido.preferencia_peso,
             }}
             submitLabel="Guardar cambios"
             submitting={m.isPending}

@@ -63,6 +63,39 @@ export function sugerenciasCantidadMenor(pedida: number, unidad: PedidoLinea["un
   return [...new Set([0, 1, 2, 3, 4, 5].map((i) => unique[Math.round(i * step)]))];
 }
 
+/**
+ * Botones rápidos para "Disponible": cantidad pedida + cercanos (valor real pesado).
+ * Incluye la cantidad pedida; puede ser un poco mayor (balanza).
+ */
+export function sugerenciasCantidadDisponible(pedida: number, unidad: PedidoLinea["unidad"]): number[] {
+  if (!(pedida > 0)) return [];
+
+  const candidates: number[] =
+    unidad === "UND"
+      ? [pedida, pedida + 1, pedida + 2, Math.max(1, pedida - 1), ...undPresets(pedida)]
+      : [
+          pedida,
+          pedida + 0.1,
+          pedida + 0.2,
+          pedida + 0.5,
+          pedida + 1,
+          Math.max(0.1, pedida - 0.1),
+          Math.max(0.1, pedida - 0.5),
+          ...kgPresets(pedida),
+        ];
+
+  const unique = [...new Set(candidates.map((n) => roundQty(n, unidad)))]
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b);
+
+  // Prioriza la pedida y deja hasta 6 opciones a su alrededor
+  const idx = unique.findIndex((n) => Math.abs(n - pedida) < 0.0001);
+  if (unique.length <= 6) return unique;
+  if (idx < 0) return unique.slice(0, 6);
+  const start = Math.max(0, Math.min(idx - 2, unique.length - 6));
+  return unique.slice(start, start + 6);
+}
+
 function undPresets(pedida: number): number[] {
   const out: number[] = [];
   // Mitades / tercios típicos + enteros cercanos

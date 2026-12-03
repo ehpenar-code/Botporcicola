@@ -79,13 +79,20 @@ export function CrearPedidoManualButton() {
   const m = useMutation({
     mutationFn: async (v: PedidoFormValue) => {
       if (isDemoMode()) {
-        return demoCrearPedido("comercial_manual", v.cliente as Record<string, string>, lineasToPayload(v.lineas), v.notas);
+        return demoCrearPedido(
+          "comercial_manual",
+          v.cliente as Record<string, string>,
+          lineasToPayload(v.lineas),
+          v.notas,
+          v.preferencia_peso,
+        );
       }
       const { data, error } = await supabase.rpc("crear_pedido", {
         p_origen: "comercial_manual",
         p_cliente: v.cliente,
         p_lineas: lineasToPayload(v.lineas),
         p_notas: v.notas,
+        p_preferencia_peso: v.preferencia_peso,
       });
       if (error) throw error;
       return data;
@@ -111,7 +118,7 @@ export function CrearPedidoManualButton() {
           </DialogHeader>
           {open && (
             <PedidoForm
-              initial={{ cliente: emptyCliente, lineas: [], notas: "" }}
+              initial={{ cliente: emptyCliente, lineas: [], notas: "", preferencia_peso: null }}
               submitLabel="Crear pedido"
               submitting={m.isPending}
               onSubmit={(v) => m.mutate(v)}

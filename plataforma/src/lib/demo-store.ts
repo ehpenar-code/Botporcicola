@@ -317,7 +317,13 @@ export function demoRegistrarComprobante(pedidoId: string, nota: string) {
   return p;
 }
 
-export function demoCrearPedido(origen: "bot" | "comercial_manual", cliente: Record<string, string>, lineasIn: Array<Record<string, unknown>>, notas?: string) {
+export function demoCrearPedido(
+  origen: "bot" | "comercial_manual",
+  cliente: Record<string, string>,
+  lineasIn: Array<Record<string, unknown>>,
+  notas?: string,
+  preferenciaPeso?: Pedido["preferencia_peso"],
+) {
   const data = readData();
   const auth = getDemoAuth();
   const id = uid();
@@ -359,6 +365,7 @@ export function demoCrearPedido(origen: "bot" | "comercial_manual", cliente: Rec
     notas_comercial: notas || null,
     notas_contable: null,
     novedades_carnicero: null,
+    preferencia_peso: preferenciaPeso ?? null,
     verified_at: null,
     payment_requested_at: null,
     proof_received_at: null,
@@ -385,7 +392,13 @@ export function demoCrearPedido(origen: "bot" | "comercial_manual", cliente: Rec
   return pedido;
 }
 
-export function demoActualizarPedido(pedidoId: string, cliente: Record<string, string>, lineasIn: Array<Record<string, unknown>> | null, notas?: string) {
+export function demoActualizarPedido(
+  pedidoId: string,
+  cliente: Record<string, string>,
+  lineasIn: Array<Record<string, unknown>> | null,
+  notas?: string,
+  preferenciaPeso?: Pedido["preferencia_peso"],
+) {
   const data = readData();
   const auth = getDemoAuth();
   const p = data.pedidos.find((x) => x.id === pedidoId);
@@ -398,6 +411,7 @@ export function demoActualizarPedido(pedidoId: string, cliente: Record<string, s
   p.cliente_ciudad = cliente.cliente_ciudad || null;
   p.cliente_cedula = cliente.cliente_cedula || null;
   p.notas_comercial = notas || null;
+  if (preferenciaPeso !== undefined) p.preferencia_peso = preferenciaPeso;
   p.updated_at = now();
   if (lineasIn) {
     data.lineas = data.lineas.filter((l) => l.pedido_id !== pedidoId);
@@ -474,7 +488,7 @@ export function demoVerificarStock(
   for (const a of ajustes) {
     const linea = data.lineas.find((l) => l.id === a.linea_id && l.pedido_id === pedidoId);
     if (!linea) continue;
-    if (a.estado === "ok") linea.cantidad_real = linea.cantidad;
+    if (a.estado === "ok") linea.cantidad_real = a.cantidad_disponible > 0 ? a.cantidad_disponible : linea.cantidad;
     else if (a.estado === "no_disponible") linea.cantidad_real = 0;
     else linea.cantidad_real = a.cantidad_disponible;
   }

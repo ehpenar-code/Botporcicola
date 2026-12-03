@@ -36,7 +36,15 @@ function CarniceroPage() {
         value: "stock",
         label: "Verificar stock",
         count: filter(STOCK).length,
-        hint: "Tras Comercial: confirma si hay producto y cantidades.",
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Primera tarea: ¿hay producto para este pedido?</p>
+            <p>
+              Comercial ya revisó la comanda. Abre el pedido y, por cada producto, marca Disponible, Hay menos o No
+              hay. Al confirmar, si todo está OK pasa a cobro; si faltan cosas, vuelve a Comercial para ajustar.
+            </p>
+          </>
+        ),
         content: (
           <PedidosTable
             pedidos={filter(STOCK)}
@@ -50,12 +58,20 @@ function CarniceroPage() {
         value: "espera",
         label: "Espera pago / liberación",
         count: filter(ESPERA_PAGO).length,
-        hint: "Ya confirmaste stock; Contable cobra y libera.",
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Ya confirmaste stock; Contable está cobrando.</p>
+            <p>
+              Puedes anticipar la carga o preparar, pero no empieces a cortar hasta que Contable valide el pago y
+              libere el pedido. Aquí es solo espera.
+            </p>
+          </>
+        ),
         content: (
           <PedidosTable
             pedidos={filter(ESPERA_PAGO)}
             showMoney={false}
-            readOnlyHint="Puedes anticipar la carga, pero no puedes empezar a cortar."
+            readOnlyHint="Aún no liberado: no puedes marcar listo para despacho."
             emptyTitle="Nada en espera de pago"
           />
         ),
@@ -64,6 +80,15 @@ function CarniceroPage() {
         value: "trabajo",
         label: "Liberados / en trabajo",
         count: filter(TRABAJO).length,
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Pedidos pagados: aquí sí cortas.</p>
+            <p>
+              Contable ya liberó la producción. Corta y empaca; cuando termines, marca «Listo para despacho». El
+              cronómetro cuenta desde la liberación.
+            </p>
+          </>
+        ),
         content: (
           <PedidosTable
             pedidos={filter(TRABAJO)}
@@ -78,6 +103,12 @@ function CarniceroPage() {
         value: "realizados",
         label: "Trabajos realizados",
         count: filter(REALIZADOS).length,
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Trabajos que ya terminaste o están cerrados.</p>
+            <p>Sirve para consultar lo listo, notificado o archivado. No hay acciones de corte aquí.</p>
+          </>
+        ),
         content: (
           <PedidosTable
             pedidos={filter(REALIZADOS)}
@@ -94,7 +125,7 @@ function CarniceroPage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Carnicero"
-        description="Primero confirmas stock; luego cortas solo pedidos liberados. Los precios no se muestran."
+        description="Primero confirmas stock; luego cortas solo pedidos que Contable ya liberó. Los precios no se muestran."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>
