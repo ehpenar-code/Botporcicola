@@ -75,13 +75,7 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
     label: "Pago listo",
     icon: <CircleDollarSign />,
     variant: "success",
-    monto: true,
-    note: { label: "Nota (opcional)", required: false },
-    confirm: {
-      title: "¿Marcar pago listo?",
-      description:
-        "Confirma que ya cobraste al cliente (transferencia, efectivo o comprobante). El Carnicero podrá cortar y Contable verá el pedido como pagado.",
-    },
+    // Un clic: usa valor a cobrar (monto_estimado). Sin modal.
     successToast: "Pago listo. Carnicero puede cortar; Contable lo ve como pagado.",
   },
   devolver_a_comercial: { label: "Devolver a ajuste", icon: <Undo2 />, variant: "outline", note: { label: "¿Qué hay que ajustar?", required: true } },
@@ -281,7 +275,13 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
       if (prev && nextStatus) {
         const now = new Date().toISOString();
         const patch: Partial<Pedido> = { status: nextStatus, status_changed_at: now };
-        if (nextStatus === "liberado_produccion") patch.released_at = now;
+        if (nextStatus === "liberado_produccion") {
+          patch.released_at = now;
+          if (action.id === "marcar_pago_listo") {
+            const m = Number(pedido.monto_estimado);
+            if (m > 0) patch.monto_pagado = m;
+          }
+        }
         if (nextStatus === "listo_despacho") patch.prep_done_at = now;
         queryClient.setQueryData(key, { ...prev, pedido: { ...prev.pedido, ...patch } });
       }
@@ -302,6 +302,15 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
   });
 
   function trigger(a: ActionDef) {
+    if (a.id === "marcar_pago_listo") {
+      const monto = Number(pedido.monto_estimado);
+      if (!(monto > 0)) {
+        toast.error("No hay valor a cobrar en el pedido.");
+        return;
+      }
+      mutation.mutate({ action: a, nota: "", monto, file: null });
+      return;
+    }
     if (a.note || a.monto || a.upload || a.confirm) setActive(a);
     else mutation.mutate({ action: a, nota: "", monto: null, file: null });
   }
@@ -358,21 +367,22 @@ export function PagoListoPanel({ detail, role }: { detail: PedidoDetail; role: A
   if (pedido.status !== "stock_verificado" || !puedeCobrar) return null;
 
   const action = buildAction("stock_verificado", "marcar_pago_listo", "liberado_produccion");
-  const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const key = pedidoQueryOptions(pedido.id).queryKey;
 
   const mutation = useMutation({
-    mutationFn: async (input: { nota: string; monto: number | null }) => {
+    mutationFn: async () => {
+      const monto = Number(pedido.monto_estimado);
+      if (!(monto > 0)) throw new Error("No hay valor a cobrar en el pedido.");
       if (isDemoMode()) {
-        demoTransicionar(pedido.id, "liberado_produccion", input.nota, input.monto, role);
+        demoTransicionar(pedido.id, "liberado_produccion", "", monto, role);
         return;
       }
       const { error } = await supabase.rpc("transicionar_pedido", {
         p_pedido: pedido.id,
         p_to: "liberado_produccion",
-        p_nota: input.nota,
-        p_monto_pagado: input.monto,
+        p_nota: "",
+        p_monto_pagado: monto,
       });
       if (error) throw error;
     },
@@ -381,9 +391,16 @@ export function PagoListoPanel({ detail, role }: { detail: PedidoDetail; role: A
       const prev = queryClient.getQueryData(key);
       if (prev) {
         const now = new Date().toISOString();
+        const monto = Number(pedido.monto_estimado);
         queryClient.setQueryData(key, {
           ...prev,
-          pedido: { ...prev.pedido, status: "liberado_produccion" as PedidoStatus, status_changed_at: now, released_at: now },
+          pedido: {
+            ...prev.pedido,
+            status: "liberado_produccion" as PedidoStatus,
+            status_changed_at: now,
+            released_at: now,
+            monto_pagado: monto > 0 ? monto : prev.pedido.monto_pagado,
+          },
         });
       }
       return { prev };
@@ -393,7 +410,6 @@ export function PagoListoPanel({ detail, role }: { detail: PedidoDetail; role: A
       toast.error(errorMessage(e));
     },
     onSuccess: () => {
-      setOpen(false);
       toast.success(action.successToast ?? "Pago listo");
     },
     onSettled: () => {
@@ -403,37 +419,28 @@ export function PagoListoPanel({ detail, role }: { detail: PedidoDetail; role: A
   });
 
   return (
-    <>
-      <Panel className="border-status-verificado/50 bg-status-verificado/10">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="label-caps text-status-verificado">Cobro</p>
-            <p className="mt-1 text-lg font-semibold">Stock OK — cobra y marca pago listo</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Valor a cobrar: <span className="font-semibold tabular text-foreground">{formatCOP(pedido.monto_estimado)}</span>
-              . Al confirmar, el Carnicero puede cortar y Contable lo ve como pagado.
-            </p>
-          </div>
-          <Button
-            variant="success"
-            size="lg"
-            className="h-14 shrink-0 px-8 text-base font-semibold"
-            onClick={() => setOpen(true)}
-            disabled={mutation.isPending}
-          >
-            <CircleDollarSign className="size-5" />
-            Pago listo
-          </Button>
+    <Panel className="border-status-verificado/50 bg-status-verificado/10">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="label-caps text-status-verificado">Cobro</p>
+          <p className="mt-1 text-lg font-semibold">Stock OK — cobra y marca pago listo</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Valor a cobrar: <span className="font-semibold tabular text-foreground">{formatCOP(pedido.monto_estimado)}</span>
+            . Un clic registra el pago; el Carnicero puede cortar y Contable lo ve como pagado.
+          </p>
         </div>
-      </Panel>
-      <ActionDialog
-        action={open ? action : null}
-        pedido={pedido}
-        pending={mutation.isPending}
-        onClose={() => setOpen(false)}
-        onSubmit={(v) => mutation.mutate({ nota: v.nota, monto: v.monto })}
-      />
-    </>
+        <Button
+          variant="success"
+          size="lg"
+          className="h-14 shrink-0 px-8 text-base font-semibold"
+          onClick={() => mutation.mutate()}
+          disabled={mutation.isPending}
+        >
+          <CircleDollarSign className="size-5" />
+          {mutation.isPending ? "Registrando…" : "Pago listo"}
+        </Button>
+      </div>
+    </Panel>
   );
 }
 
