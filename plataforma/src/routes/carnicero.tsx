@@ -9,9 +9,16 @@ import type { PedidoStatus } from "@/lib/pedidos";
 import { pedidosQueryOptions, requireRole } from "@/lib/queries";
 
 const STOCK: PedidoStatus[] = ["verificado_comercial"];
-const ESPERA_PAGO: PedidoStatus[] = ["stock_verificado", "pago_solicitado", "comprobante_recibido"];
-const TRABAJO: PedidoStatus[] = ["liberado_produccion"];
-const REALIZADOS: PedidoStatus[] = ["archivado", "listo_despacho", "notificado_cliente"];
+/** Pedidos donde el carnicero ya dio «Hecho» (su parte terminó). */
+const HECHOS: PedidoStatus[] = [
+  "stock_verificado",
+  "pago_solicitado",
+  "comprobante_recibido",
+  "liberado_produccion",
+  "listo_despacho",
+  "notificado_cliente",
+  "archivado",
+];
 
 export const Route = createFileRoute("/carnicero")({
   beforeLoad: async ({ context }) => {
@@ -25,7 +32,7 @@ export const Route = createFileRoute("/carnicero")({
 function CarniceroPage() {
   const { me } = Route.useRouteContext();
   const [tab, setTab] = useState("stock");
-  const all = [...STOCK, ...ESPERA_PAGO, ...TRABAJO, ...REALIZADOS] as PedidoStatus[];
+  const all = [...STOCK, ...HECHOS] as PedidoStatus[];
   const q = useQuery(pedidosQueryOptions(all));
 
   const queues = useMemo(() => {
@@ -34,14 +41,15 @@ function CarniceroPage() {
     return [
       {
         value: "stock",
-        label: "Verificar stock",
+        label: "Por verificar",
         count: filter(STOCK).length,
         hint: (
           <>
-            <p className="font-medium text-foreground">Primera tarea: ¿hay producto para este pedido?</p>
+            <p className="font-medium text-foreground">Tu tarea: confirmar stock y peso.</p>
             <p>
-              Comercial ya revisó la comanda. Abre el pedido y, por cada producto, marca Disponible, Hay menos o No
-              hay. Al confirmar, si todo está OK pasa a cobro; si faltan cosas, vuelve a Comercial para ajustar.
+              Abre el pedido, marca cada producto (Disponible / Hay menos / No hay) e ingresa el peso. Cuando
+              termines, pulsa <strong>Hecho</strong>. Si todo está OK pasa a cobro; si faltan cosas, vuelve a
+              Comercial.
             </p>
           </>
         ),
@@ -55,66 +63,24 @@ function CarniceroPage() {
         ),
       },
       {
-        value: "espera",
-        label: "Espera pago / liberación",
-        count: filter(ESPERA_PAGO).length,
+        value: "hechos",
+        label: "Ya hechos",
+        count: filter(HECHOS).length,
         hint: (
           <>
-            <p className="font-medium text-foreground">Ya confirmaste stock; Comercial está cobrando.</p>
+            <p className="font-medium text-foreground">Pedidos donde ya diste «Hecho».</p>
             <p>
-              El monto de la lista es el valor real según el peso. Puedes anticipar la carga, pero no cortes hasta
-              que Comercial marque «Pago listo».
+              Tu parte terminó. Comercial cobra y, con Contable, marcan listo para despacho. Aquí solo consultas.
             </p>
           </>
         ),
         content: (
           <PedidosTable
-            pedidos={filter(ESPERA_PAGO)}
+            pedidos={filter(HECHOS)}
             showMoney={true}
-            readOnlyHint="Aún no liberado: no puedes marcar listo para despacho."
-            emptyTitle="Nada en espera de pago"
-          />
-        ),
-      },
-      {
-        value: "trabajo",
-        label: "Liberados / en trabajo",
-        count: filter(TRABAJO).length,
-        hint: (
-          <>
-            <p className="font-medium text-foreground">Pedidos pagados: aquí sí cortas.</p>
-            <p>
-              Contable ya liberó la producción. Corta y empaca; cuando termines, marca «Listo para despacho». El
-              cronómetro cuenta desde la liberación.
-            </p>
-          </>
-        ),
-        content: (
-          <PedidosTable
-            pedidos={filter(TRABAJO)}
-            showMoney={true}
-            timer="produccion"
-            emptyTitle="No hay pedidos liberados"
-            emptyDescription="Cuando Comercial marque «Pago listo», aparecerán aquí."
-          />
-        ),
-      },
-      {
-        value: "realizados",
-        label: "Trabajos realizados",
-        count: filter(REALIZADOS).length,
-        hint: (
-          <>
-            <p className="font-medium text-foreground">Trabajos que ya terminaste o están cerrados.</p>
-            <p>Sirve para consultar lo listo, notificado o archivado. No hay acciones de corte aquí.</p>
-          </>
-        ),
-        content: (
-          <PedidosTable
-            pedidos={filter(REALIZADOS)}
-            showMoney={true}
-            timer="duracion"
-            emptyTitle="Sin trabajos realizados"
+            timer="ninguno"
+            readOnlyHint="Solo lectura: el cronómetro y «Listo para despacho» los ven Comercial y Contable."
+            emptyTitle="Aún no has confirmado stock"
           />
         ),
       },
@@ -125,7 +91,7 @@ function CarniceroPage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Carnicero"
-        description="Al verificar stock ingresas el peso real y ves el valor a pagar. Luego cortas solo pedidos con «Pago listo» de Comercial."
+        description="Confirmas stock y peso real. Al pulsar «Hecho» termina tu parte del pedido."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>

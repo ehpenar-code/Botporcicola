@@ -10,7 +10,7 @@ import { pedidosQueryOptions, requireRole } from "@/lib/queries";
 
 /** Comercial aún no marcó pago (legacy / en espera). */
 const ESPERA_COMERCIAL: PedidoStatus[] = ["stock_verificado", "pago_solicitado", "comprobante_recibido"];
-/** Ya pagados por Comercial: Carnicero cortando. */
+/** Ya pagados: cronómetro activo; Comercial o Contable marcan listo. */
 const PAGADOS: PedidoStatus[] = ["liberado_produccion"];
 const CERRAR: PedidoStatus[] = ["listo_despacho", "notificado_cliente"];
 const PROCESADOS: PedidoStatus[] = ["archivado"];
@@ -36,14 +36,14 @@ function ContablePage() {
     return [
       {
         value: "pagados",
-        label: "Pagados / en corte",
+        label: "Pagados / en producción",
         count: filter(PAGADOS).length,
         hint: (
           <>
             <p className="font-medium text-foreground">Comercial ya marcó «Pago listo».</p>
             <p>
-              Estos pedidos están pagados. El Carnicero está cortando. Cuando marque listo para despacho, pásalos a
-              «Por cerrar».
+              El cronómetro corre desde la verificación comercial. Tú o Comercial pueden marcar{" "}
+              <strong>Listo para despacho</strong>; luego el pedido pasa a «Por cerrar».
             </p>
           </>
         ),
@@ -63,7 +63,7 @@ function ContablePage() {
         hint: (
           <>
             <p className="font-medium text-foreground">Stock OK; Comercial está cobrando.</p>
-            <p>No hace falta que cobres tú. Cuando Comercial marque el pago, el pedido pasa a «Pagados / en corte».</p>
+            <p>Cuando Comercial marque el pago, el pedido pasa a «Pagados / en producción».</p>
           </>
         ),
         content: (
@@ -71,6 +71,7 @@ function ContablePage() {
             pedidos={filter(ESPERA_COMERCIAL)}
             emptyTitle="Nada en espera"
             emptyDescription="Pedidos con stock confirmado esperando el cobro de Comercial."
+            timer="produccion"
           />
         ),
       },
@@ -80,11 +81,11 @@ function ContablePage() {
         count: filter(CERRAR).length,
         hint: (
           <>
-            <p className="font-medium text-foreground">El Carnicero ya marcó listo para despacho.</p>
+            <p className="font-medium text-foreground">Ya marcados listos para despacho.</p>
             <p>Notifica al cliente y archiva el pedido para dejarlo terminado.</p>
           </>
         ),
-        content: <PedidosTable pedidos={filter(CERRAR)} emptyTitle="Nada por cerrar" />,
+        content: <PedidosTable pedidos={filter(CERRAR)} emptyTitle="Nada por cerrar" timer="duracion" />,
       },
       {
         value: "procesados",
@@ -93,7 +94,7 @@ function ContablePage() {
         hint: (
           <>
             <p className="font-medium text-foreground">Pedidos archivados / terminados.</p>
-            <p>El ciclo completo (stock, pago, corte y cierre) ya acabó.</p>
+            <p>El ciclo completo ya acabó. Aquí ves la duración total de producción.</p>
           </>
         ),
         content: (
@@ -111,7 +112,7 @@ function ContablePage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Contable"
-        description="Comercial marca el pago. Tú ves lo pagado en corte y cierras cuando el Carnicero termina."
+        description="Ves lo pagado con cronómetro de producción, puedes marcar listo para despacho y cierras el pedido."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>

@@ -46,7 +46,7 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
     successToast: "Pedido verificado. Pasa al Carnicero para confirmar stock.",
   },
   verificar_stock: {
-    label: "Confirmar disponibilidad",
+    label: "Hecho",
     icon: <PackageCheck />,
     variant: "success",
     successToast: "Stock OK. Comercial puede marcar el pago.",
@@ -100,7 +100,11 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
     label: "Marcar listo para despacho",
     icon: <PackageCheck />,
     variant: "success",
-    confirm: { title: "¿Pedido listo para despacho?", description: "Se detiene el cronómetro de producción y Contable podrá notificar al cliente." },
+    confirm: {
+      title: "¿Pedido listo para despacho?",
+      description:
+        "Se detiene el cronómetro de producción (que corre desde la verificación comercial). Contable podrá notificar al cliente.",
+    },
     successToast: "Pedido listo para despacho",
   },
   notificar_cliente_y_archivar: {
@@ -173,18 +177,13 @@ export function actionsFor(role: AppRole | null, status: PedidoStatus): ActionDe
 
 function readOnlyMessage(role: AppRole | null, status: PedidoStatus) {
   if (role === "carnicero" && status === "verificado_comercial")
-    return "Usa el panel de disponibilidad arriba para marcar stock y confirmar.";
-  if (role === "carnicero" && ["stock_verificado", "pago_solicitado", "comprobante_recibido"].includes(status))
-    return "Solo lectura — esperando que Comercial o Contable marque «Pago listo».";
+    return "Marca cada producto y pulsa «Hecho» cuando termines.";
+  if (role === "carnicero")
+    return "Tu parte terminó al confirmar stock. Comercial y Contable siguen el pedido.";
   if (role === "contable" && status === "verificado_comercial")
-    return "Esperando que el Carnicero confirme disponibilidad de stock.";
-  if (role === "contable" && status === "liberado_produccion")
-    return "Ya pagado. El Carnicero está cortando; cuando esté listo podrás cerrar el pedido.";
-  if (role === "comercial" && status === "liberado_produccion")
-    return "Pago listo. El Carnicero está en corte; Contable ya lo ve como pagado.";
+    return "Esperando que el Carnicero confirme stock («Hecho»).";
   if (role === "comercial" && status === "stock_verificado")
     return "Cobra al cliente y pulsa «Pago listo» (botón verde arriba o abajo).";
-  if (status === "liberado_produccion") return "En producción con el carnicero.";
   if (["archivado", "rechazado", "cancelado"].includes(status)) return "Pedido cerrado. Solo lectura.";
   const rol = role ? ROLE_LABEL[role] : "sin rol";
   return `No hay acciones disponibles para ${rol} en este estado.`;

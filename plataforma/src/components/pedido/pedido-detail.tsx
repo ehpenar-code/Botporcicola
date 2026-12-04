@@ -29,6 +29,7 @@ import {
   lineaSubtotalReal,
   pedidoMontoEsSegunPeso,
   productionDurationMs,
+  productionRunningSince,
   type AppRole,
   type Comprobante,
   type Evento,
@@ -74,17 +75,27 @@ export function DetailHeader({ pedido }: { pedido: Pedido }) {
   );
 }
 
-export function ProduccionPanel({ pedido }: { pedido: Pedido }) {
-  if (pedido.status === "liberado_produccion") {
+/** Cronómetro de producción: solo Comercial / Contable / General (no Carnicero). */
+export function ProduccionPanel({ pedido, role }: { pedido: Pedido; role: AppRole | null }) {
+  if (role === "carnicero") return null;
+
+  const runningSince = productionRunningSince(pedido);
+  if (runningSince) {
     return (
       <div className="flex items-center justify-between gap-4 rounded-md border border-status-produccion/40 bg-status-produccion/5 p-4">
         <div>
           <p className="label-caps flex items-center gap-1.5 text-status-produccion">
             <span className="size-2 animate-pulse-dot rounded-full bg-status-produccion" /> En producción
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">Desde {formatDateTime(pedido.released_at)}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Desde la verificación comercial · {formatDateTime(pedido.verified_at)}
+          </p>
         </div>
-        <LiveTimer since={pedido.released_at} mode="clock" className="font-mono text-3xl font-semibold tracking-tight text-status-produccion" />
+        <LiveTimer
+          since={runningSince}
+          mode="clock"
+          className="font-mono text-3xl font-semibold tracking-tight text-status-produccion"
+        />
       </div>
     );
   }

@@ -140,7 +140,9 @@ export const TRANSITIONS: Transition[] = [
   { from: "pago_solicitado", to: "cancelado", role: "contable", accion: "cancelar_pedido", requiresNote: true },
   { from: "comprobante_recibido", to: "liberado_produccion", role: "contable", accion: "validar_pago_y_liberar", requiresNote: false },
   { from: "comprobante_recibido", to: "pago_solicitado", role: "contable", accion: "rechazar_comprobante", requiresNote: true },
-  { from: "liberado_produccion", to: "listo_despacho", role: "carnicero", accion: "marcar_listo_despacho", requiresNote: false },
+  // Listo para despacho: Comercial o Contable (el Carnicero termina en stock «Hecho»)
+  { from: "liberado_produccion", to: "listo_despacho", role: "comercial", accion: "marcar_listo_despacho", requiresNote: false },
+  { from: "liberado_produccion", to: "listo_despacho", role: "contable", accion: "marcar_listo_despacho", requiresNote: false },
   { from: "listo_despacho", to: "notificado_cliente", role: "contable", accion: "notificar_cliente", requiresNote: false },
   { from: "listo_despacho", to: "archivado", role: "contable", accion: "notificar_cliente_y_archivar", requiresNote: false },
   { from: "notificado_cliente", to: "archivado", role: "contable", accion: "archivar", requiresNote: false },
@@ -198,10 +200,19 @@ export function canEditPedido(role: AppRole | null | undefined, status: PedidoSt
   return (role === "general" || role === "comercial") && (status === "capturado" || status === "en_correccion");
 }
 
-/** Production duration = prep_done_at − released_at (ms), or null when not finished. */
-export function productionDurationMs(p: Pick<Pedido, "released_at" | "prep_done_at">) {
-  if (!p.released_at || !p.prep_done_at) return null;
-  return new Date(p.prep_done_at).getTime() - new Date(p.released_at).getTime();
+/** Production duration = prep_done_at − verified_at (ms). Arranca en la 1ª verificación comercial. */
+export function productionDurationMs(p: Pick<Pedido, "verified_at" | "prep_done_at">) {
+  if (!p.verified_at || !p.prep_done_at) return null;
+  return new Date(p.prep_done_at).getTime() - new Date(p.verified_at).getTime();
+}
+
+/** Cronómetro en vivo: desde la 1ª verificación hasta marcar listo para despacho. */
+export function productionRunningSince(p: Pick<Pedido, "verified_at" | "prep_done_at" | "status">) {
+  if (!p.verified_at || p.prep_done_at) return null;
+  if (p.status === "capturado" || p.status === "en_correccion" || p.status === "rechazado" || p.status === "cancelado") {
+    return null;
+  }
+  return p.verified_at;
 }
 
 export type CatalogItem = { codigo_plu: string; nombre: string; unidad: Unidad; precio: number };

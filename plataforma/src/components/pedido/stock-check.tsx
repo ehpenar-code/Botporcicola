@@ -374,7 +374,7 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
     <div className="rounded-lg border-2 border-status-verificado/40 bg-card p-4 shadow-sm">
       <h3 className="mb-1 flex items-center gap-2 text-base font-semibold">
         <PackageX className="size-5 text-status-verificado" />
-        Verificar disponibilidad de stock
+        Disponibilidad de stock
       </h3>
       <p className="mb-4 text-sm text-muted-foreground">
         En <strong>Disponible</strong>, ingresa la cantidad real pesada en la balanza. Usa <strong>Hay menos</strong>{" "}
@@ -523,7 +523,7 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
           className="h-10"
         >
           <CheckCircle2 />
-          Confirmar disponibilidad
+          Hecho
         </Button>
       </div>
     </div>

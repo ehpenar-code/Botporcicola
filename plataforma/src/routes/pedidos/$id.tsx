@@ -81,7 +81,7 @@ function PedidoDetailPage() {
       </div>
       <DetailHeader pedido={pedido} />
       <div className="space-y-4 px-4 py-5 pb-28 md:px-8">
-        <ProduccionPanel pedido={pedido} />
+        <ProduccionPanel pedido={pedido} role={me.role} />
         <PanelErrorBoundary title="El panel de stock falló">
           <StockCheckPanel detail={detail} role={me.role} />
         </PanelErrorBoundary>

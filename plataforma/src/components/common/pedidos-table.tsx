@@ -10,6 +10,7 @@ import {
   ORIGEN_LABEL,
   pedidoMontoEsSegunPeso,
   productionDurationMs,
+  productionRunningSince,
   type Pedido,
 } from "@/lib/pedidos";
 import { cn } from "@/lib/utils";
@@ -45,8 +46,10 @@ export function PedidosTable({
   const moneyHeader = anySegunPeso ? "Valor / monto" : "Monto est.";
 
   const timerCell = (p: Pedido) => {
-    if (timer === "produccion")
-      return <LiveTimer since={p.released_at} mode="clock" className="font-mono font-medium text-status-produccion" />;
+    if (timer === "produccion") {
+      const since = productionRunningSince(p) ?? p.verified_at;
+      return <LiveTimer since={since} mode="clock" className="font-mono font-medium text-status-produccion" />;
+    }
     if (timer === "duracion") return <span className="font-mono">{formatDuration(productionDurationMs(p))}</span>;
     if (timer === "cola") return <LiveTimer since={p.status_changed_at} className="font-mono" />;
     return null;

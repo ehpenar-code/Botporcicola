@@ -246,7 +246,8 @@ export function demoTransicionar(
   p.status_changed_at = ts;
   p.updated_at = ts;
   if (to === "verificado_comercial") {
-    p.verified_at = ts;
+    // Solo la 1ª verificación fija el inicio del cronómetro de producción
+    if (!p.verified_at) p.verified_at = ts;
     // Reenvío a carnicero: limpia marcas de stock previas para re-verificar
     if (from === "en_correccion") {
       for (const l of data.lineas) {
