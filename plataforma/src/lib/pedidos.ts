@@ -126,13 +126,14 @@ export const TRANSITIONS: Transition[] = [
   { from: "capturado", to: "verificado_comercial", role: "comercial", accion: "verificar_pedido", requiresNote: false },
   { from: "capturado", to: "rechazado", role: "comercial", accion: "rechazar_pedido", requiresNote: true },
   { from: "capturado", to: "en_correccion", role: "comercial", accion: "enviar_a_correccion", requiresNote: true },
-  // Carnicero stock OK → Comercial marca pago → Carnicero corta; Contable ve pagado
+  // Carnicero stock OK → cobro (Comercial o Contable) → Carnicero corta
   { from: "verificado_comercial", to: "stock_verificado", role: "carnicero", accion: "verificar_stock", requiresNote: false },
   { from: "stock_verificado", to: "liberado_produccion", role: "comercial", accion: "marcar_pago_listo", requiresNote: false },
+  { from: "stock_verificado", to: "liberado_produccion", role: "contable", accion: "marcar_pago_listo", requiresNote: false },
   { from: "stock_verificado", to: "en_correccion", role: "comercial", accion: "devolver_a_comercial", requiresNote: true },
   { from: "en_correccion", to: "capturado", role: "comercial", accion: "regresar_a_captura", requiresNote: false },
   { from: "en_correccion", to: "verificado_comercial", role: "comercial", accion: "verificar_pedido", requiresNote: false },
-  // Legacy / fallback Contable
+  // Legacy Contable (WhatsApp / QR)
   { from: "stock_verificado", to: "pago_solicitado", role: "contable", accion: "solicitar_pago", requiresNote: false },
   { from: "pago_solicitado", to: "comprobante_recibido", role: "contable", accion: "marcar_comprobante_recibido", requiresNote: false },
   { from: "pago_solicitado", to: "liberado_produccion", role: "contable", accion: "validar_pago_y_liberar", requiresNote: false },
@@ -145,19 +146,24 @@ export const TRANSITIONS: Transition[] = [
   { from: "notificado_cliente", to: "archivado", role: "contable", accion: "archivar", requiresNote: false },
 ];
 
-export function findTransition(from: PedidoStatus, to: PedidoStatus) {
+export function findTransition(from: PedidoStatus, to: PedidoStatus, role?: AppRole | null) {
+  if (role && role !== "general") {
+    const byRole = TRANSITIONS.find((t) => t.from === from && t.to === to && t.role === role);
+    if (byRole) return byRole;
+  }
   return TRANSITIONS.find((t) => t.from === from && t.to === to);
 }
 
 export function canTransition(role: AppRole | null | undefined, from: PedidoStatus, to: PedidoStatus) {
   if (!role) return false;
-  const t = findTransition(from, to);
-  if (!t) return false;
-  return role === "general" || role === t.role;
+  if (role === "general") return !!findTransition(from, to);
+  return TRANSITIONS.some((t) => t.from === from && t.to === to && t.role === role);
 }
 
 export function allowedTransitions(role: AppRole | null | undefined, from: PedidoStatus) {
-  return TRANSITIONS.filter((t) => t.from === from && canTransition(role, t.from, t.to));
+  if (!role) return [];
+  if (role === "general") return TRANSITIONS.filter((t) => t.from === from);
+  return TRANSITIONS.filter((t) => t.from === from && t.role === role);
 }
 
 /** Prices are hidden from the butcher in generic lists; detail/stock shows weighed totals. */

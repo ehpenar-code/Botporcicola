@@ -231,9 +231,9 @@ export function demoTransicionar(
   }
   const p = data.pedidos.find((x) => x.id === pedidoId);
   if (!p) throw new Error("Pedido no encontrado");
-  const t = findTransition(p.status, to);
-  if (!t) throw new Error(`Transición no permitida: ${p.status} → ${to}`);
   const effectiveRole = actorRole || auth?.role || null;
+  const t = findTransition(p.status, to, effectiveRole);
+  if (!t) throw new Error(`Transición no permitida: ${p.status} → ${to}`);
   if (effectiveRole && effectiveRole !== "general" && effectiveRole !== t.role) {
     throw new Error(`Tu rol (${effectiveRole}) no puede realizar esta acción (requiere ${t.role})`);
   }

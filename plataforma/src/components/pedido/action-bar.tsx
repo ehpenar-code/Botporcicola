@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isDemoMode } from "@/lib/demo-mode";
 import { demoRegistrarComprobante, demoTransicionar } from "@/lib/demo-store";
 import {
+  ROLE_LABEL,
   allowedTransitions,
   errorMessage,
   formatCOP,
@@ -21,6 +22,7 @@ import {
   type PedidoStatus,
 } from "@/lib/pedidos";
 import { configPagoQueryOptions, pedidoQueryOptions, type PedidoDetail } from "@/lib/queries";
+import { Panel } from "@/components/common/page";
 
 type ActionDef = {
   id: string;
@@ -126,26 +128,34 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
 /** verificar_stock se hace en StockCheckPanel (listado de productos). */
 const HIDDEN = new Set(["marcar_comprobante_recibido", "notificar_cliente", "verificar_stock"]);
 
+function buildAction(status: PedidoStatus, accion: string, to: PedidoStatus): ActionDef {
+  const base = { id: accion, to, ...BY_ACCION[accion]! };
+  if (status === "en_correccion" && accion === "verificar_pedido") {
+    return {
+      ...base,
+      label: "Reenviar a carnicero",
+      successToast: "Pedido actualizado. Vuelve al Carnicero para confirmar stock.",
+      confirm: {
+        title: "¿Reenviar a carnicero?",
+        description:
+          "Confirma que ya hablaste con el cliente y actualizaste cantidades o quitaste productos. El Carnicero volverá a verificar stock.",
+      },
+    };
+  }
+  return base;
+}
+
 export function actionsFor(role: AppRole | null, status: PedidoStatus): ActionDef[] {
   const list: ActionDef[] = allowedTransitions(role, status)
     .filter((t) => !HIDDEN.has(t.accion))
-    .map((t) => {
-      const base = { id: t.accion, to: t.to, ...BY_ACCION[t.accion]! };
-      // Desde ajuste de stock: el botón debe dejar claro que vuelve al carnicero
-      if (status === "en_correccion" && t.accion === "verificar_pedido") {
-        return {
-          ...base,
-          label: "Reenviar a carnicero",
-          successToast: "Pedido actualizado. Vuelve al Carnicero para confirmar stock.",
-          confirm: {
-            title: "¿Reenviar a carnicero?",
-            description:
-              "Confirma que ya hablaste con el cliente y actualizaste cantidades o quitaste productos. El Carnicero volverá a verificar stock.",
-          },
-        };
-      }
-      return base;
-    });
+    .map((t) => buildAction(status, t.accion, t.to));
+
+  // Cinta de seguridad: tras stock OK siempre ofrecer «Pago listo» a quien cobra
+  const puedeCobrar = role === "comercial" || role === "contable" || role === "general";
+  if (status === "stock_verificado" && puedeCobrar && !list.some((a) => a.id === "marcar_pago_listo")) {
+    list.push(buildAction(status, "marcar_pago_listo", "liberado_produccion"));
+  }
+
   const canUpload = role === "general" || role === "contable";
   if (canUpload && (status === "pago_solicitado" || status === "comprobante_recibido")) {
     list.unshift({
@@ -158,27 +168,32 @@ export function actionsFor(role: AppRole | null, status: PedidoStatus): ActionDe
       successToast: "Comprobante registrado",
     });
   }
-  // Primary actions on the right
-  const order = (a: ActionDef) => (a.variant === "default" || a.variant === "success" ? 1 : 0);
-  return list.sort((a, b) => order(a) - order(b));
+  // Primary actions on the right; Pago listo primero
+  const order = (a: ActionDef) => {
+    if (a.id === "marcar_pago_listo") return 2;
+    if (a.variant === "default" || a.variant === "success") return 1;
+    return 0;
+  };
+  return list.sort((a, b) => order(b) - order(a));
 }
 
 function readOnlyMessage(role: AppRole | null, status: PedidoStatus) {
   if (role === "carnicero" && status === "verificado_comercial")
     return "Usa el panel de disponibilidad arriba para marcar stock y confirmar.";
   if (role === "carnicero" && ["stock_verificado", "pago_solicitado", "comprobante_recibido"].includes(status))
-    return "Solo lectura — esperando que Comercial marque «Pago listo».";
+    return "Solo lectura — esperando que Comercial o Contable marque «Pago listo».";
   if (role === "contable" && status === "verificado_comercial")
     return "Esperando que el Carnicero confirme disponibilidad de stock.";
-  if (role === "contable" && status === "stock_verificado")
-    return "Comercial está cobrando este pedido. Cuando marque «Pago listo», lo verás como pagado.";
   if (role === "contable" && status === "liberado_produccion")
     return "Ya pagado. El Carnicero está cortando; cuando esté listo podrás cerrar el pedido.";
   if (role === "comercial" && status === "liberado_produccion")
     return "Pago listo. El Carnicero está en corte; Contable ya lo ve como pagado.";
+  if (role === "comercial" && status === "stock_verificado")
+    return "Cobra al cliente y pulsa «Pago listo» (botón verde arriba o abajo).";
   if (status === "liberado_produccion") return "En producción con el carnicero.";
   if (["archivado", "rechazado", "cancelado"].includes(status)) return "Pedido cerrado. Solo lectura.";
-  return "No hay acciones disponibles para tu rol en este estado.";
+  const rol = role ? ROLE_LABEL[role] : "sin rol";
+  return `No hay acciones disponibles para ${rol} en este estado.`;
 }
 
 export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRole | null }) {
@@ -294,7 +309,7 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
   return (
     <>
       {/* pr/pb extra: el badge "Powered by Netlify" tapa la esquina inferior derecha */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 pb-14 shadow-bar backdrop-blur md:left-60 md:pb-3 md:pr-44">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 pb-14 shadow-bar backdrop-blur md:left-60 md:pb-3 md:pr-44">
         <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-center md:px-8">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground sm:mr-4">
             {actions.length === 0 ? (
@@ -310,7 +325,13 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
           {actions.length > 0 && (
             <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:justify-center">
               {actions.map((a) => (
-                <Button key={a.id} variant={a.variant} onClick={() => trigger(a)} disabled={mutation.isPending} className="h-10 sm:h-9">
+                <Button
+                  key={a.id}
+                  variant={a.variant}
+                  onClick={() => trigger(a)}
+                  disabled={mutation.isPending}
+                  className={a.id === "marcar_pago_listo" ? "h-12 text-base font-semibold sm:h-11" : "h-10 sm:h-9"}
+                >
                   {a.icon}
                   {a.label}
                 </Button>
@@ -325,6 +346,92 @@ export function ActionBar({ detail, role }: { detail: PedidoDetail; role: AppRol
         pending={mutation.isPending}
         onClose={() => setActive(null)}
         onSubmit={(v) => active && mutation.mutate({ action: active, ...v })}
+      />
+    </>
+  );
+}
+
+/** Bloque grande en el detalle: imposible no ver «Pago listo» tras stock OK. */
+export function PagoListoPanel({ detail, role }: { detail: PedidoDetail; role: AppRole | null }) {
+  const { pedido } = detail;
+  const puedeCobrar = role === "comercial" || role === "contable" || role === "general";
+  if (pedido.status !== "stock_verificado" || !puedeCobrar) return null;
+
+  const action = buildAction("stock_verificado", "marcar_pago_listo", "liberado_produccion");
+  const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const key = pedidoQueryOptions(pedido.id).queryKey;
+
+  const mutation = useMutation({
+    mutationFn: async (input: { nota: string; monto: number | null }) => {
+      if (isDemoMode()) {
+        demoTransicionar(pedido.id, "liberado_produccion", input.nota, input.monto, role);
+        return;
+      }
+      const { error } = await supabase.rpc("transicionar_pedido", {
+        p_pedido: pedido.id,
+        p_to: "liberado_produccion",
+        p_nota: input.nota,
+        p_monto_pagado: input.monto,
+      });
+      if (error) throw error;
+    },
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const prev = queryClient.getQueryData(key);
+      if (prev) {
+        const now = new Date().toISOString();
+        queryClient.setQueryData(key, {
+          ...prev,
+          pedido: { ...prev.pedido, status: "liberado_produccion" as PedidoStatus, status_changed_at: now, released_at: now },
+        });
+      }
+      return { prev };
+    },
+    onError: (e, _v, ctx) => {
+      if (ctx?.prev !== undefined) queryClient.setQueryData(key, ctx.prev);
+      toast.error(errorMessage(e));
+    },
+    onSuccess: () => {
+      setOpen(false);
+      toast.success(action.successToast ?? "Pago listo");
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: key });
+      void queryClient.invalidateQueries({ queryKey: ["pedidos"] });
+    },
+  });
+
+  return (
+    <>
+      <Panel className="border-status-verificado/50 bg-status-verificado/10">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="label-caps text-status-verificado">Cobro</p>
+            <p className="mt-1 text-lg font-semibold">Stock OK — cobra y marca pago listo</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Valor a cobrar: <span className="font-semibold tabular text-foreground">{formatCOP(pedido.monto_estimado)}</span>
+              . Al confirmar, el Carnicero puede cortar y Contable lo ve como pagado.
+            </p>
+          </div>
+          <Button
+            variant="success"
+            size="lg"
+            className="h-14 shrink-0 px-8 text-base font-semibold"
+            onClick={() => setOpen(true)}
+            disabled={mutation.isPending}
+          >
+            <CircleDollarSign className="size-5" />
+            Pago listo
+          </Button>
+        </div>
+      </Panel>
+      <ActionDialog
+        action={open ? action : null}
+        pedido={pedido}
+        pending={mutation.isPending}
+        onClose={() => setOpen(false)}
+        onSubmit={(v) => mutation.mutate({ nota: v.nota, monto: v.monto })}
       />
     </>
   );
