@@ -97,6 +97,7 @@ export const ACCION_LABEL: Record<string, string> = {
   enviar_a_correccion: "Enviado a corrección",
   regresar_a_captura: "Regresado a captura",
   solicitar_pago: "Solicitar pago al cliente",
+  marcar_pago_listo: "Pago listo",
   devolver_a_comercial: "Devuelto a comercial",
   aviso_stock_cliente: "Aviso de stock al cliente",
   marcar_comprobante_recibido: "Comprobante recibido",
@@ -125,13 +126,16 @@ export const TRANSITIONS: Transition[] = [
   { from: "capturado", to: "verificado_comercial", role: "comercial", accion: "verificar_pedido", requiresNote: false },
   { from: "capturado", to: "rechazado", role: "comercial", accion: "rechazar_pedido", requiresNote: true },
   { from: "capturado", to: "en_correccion", role: "comercial", accion: "enviar_a_correccion", requiresNote: true },
-  // Tras comercial: Carnicero confirma stock → Contable cobra
+  // Carnicero stock OK → Comercial marca pago → Carnicero corta; Contable ve pagado
   { from: "verificado_comercial", to: "stock_verificado", role: "carnicero", accion: "verificar_stock", requiresNote: false },
-  { from: "stock_verificado", to: "pago_solicitado", role: "contable", accion: "solicitar_pago", requiresNote: false },
-  { from: "stock_verificado", to: "en_correccion", role: "contable", accion: "devolver_a_comercial", requiresNote: true },
+  { from: "stock_verificado", to: "liberado_produccion", role: "comercial", accion: "marcar_pago_listo", requiresNote: false },
+  { from: "stock_verificado", to: "en_correccion", role: "comercial", accion: "devolver_a_comercial", requiresNote: true },
   { from: "en_correccion", to: "capturado", role: "comercial", accion: "regresar_a_captura", requiresNote: false },
   { from: "en_correccion", to: "verificado_comercial", role: "comercial", accion: "verificar_pedido", requiresNote: false },
+  // Legacy / fallback Contable
+  { from: "stock_verificado", to: "pago_solicitado", role: "contable", accion: "solicitar_pago", requiresNote: false },
   { from: "pago_solicitado", to: "comprobante_recibido", role: "contable", accion: "marcar_comprobante_recibido", requiresNote: false },
+  { from: "pago_solicitado", to: "liberado_produccion", role: "contable", accion: "validar_pago_y_liberar", requiresNote: false },
   { from: "pago_solicitado", to: "cancelado", role: "contable", accion: "cancelar_pedido", requiresNote: true },
   { from: "comprobante_recibido", to: "liberado_produccion", role: "contable", accion: "validar_pago_y_liberar", requiresNote: false },
   { from: "comprobante_recibido", to: "pago_solicitado", role: "contable", accion: "rechazar_comprobante", requiresNote: true },

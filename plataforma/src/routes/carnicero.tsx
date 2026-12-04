@@ -60,10 +60,10 @@ function CarniceroPage() {
         count: filter(ESPERA_PAGO).length,
         hint: (
           <>
-            <p className="font-medium text-foreground">Ya confirmaste stock; Contable está cobrando.</p>
+            <p className="font-medium text-foreground">Ya confirmaste stock; Comercial está cobrando.</p>
             <p>
               El monto de la lista es el valor real según el peso. Puedes anticipar la carga, pero no cortes hasta
-              que Contable libere.
+              que Comercial marque «Pago listo».
             </p>
           </>
         ),
@@ -95,7 +95,7 @@ function CarniceroPage() {
             showMoney={true}
             timer="produccion"
             emptyTitle="No hay pedidos liberados"
-            emptyDescription="Cuando Contable valide el pago, aparecerán aquí."
+            emptyDescription="Cuando Comercial marque «Pago listo», aparecerán aquí."
           />
         ),
       },
@@ -125,7 +125,7 @@ function CarniceroPage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Carnicero"
-        description="Al verificar stock ingresas el peso real y ves el valor a pagar. Luego cortas solo pedidos liberados por Contable."
+        description="Al verificar stock ingresas el peso real y ves el valor a pagar. Luego cortas solo pedidos con «Pago listo» de Comercial."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>

@@ -311,7 +311,7 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
       toast.success(
         result.hayProblemas
           ? "Novedades de stock enviadas a Comercial. Ellos contactan al cliente y ajustan el pedido."
-          : "Stock OK. Pedido enviado a Contable para cobro.",
+          : "Stock OK. Pedido enviado a Comercial para marcar el pago.",
       );
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -508,7 +508,7 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
         <p className="text-muted-foreground">
           {hayProblemas
             ? "El pedido volverá a Comercial (Por ajustar) con el peso y el valor calculados, para que contacten al cliente."
-            : "Todo OK: el pedido pasa a Contable con el valor real a cobrar según el peso."}
+            : "Todo OK: el pedido pasa a Comercial con el valor real; ellos marcan «Pago listo»."}
         </p>
         {hayProblemas ? (
           <pre className="mt-2 whitespace-pre-wrap font-sans text-muted-foreground">{novedades}</pre>

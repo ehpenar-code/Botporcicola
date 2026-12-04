@@ -8,9 +8,10 @@ import { QueueTabs } from "@/components/common/queue-tabs";
 import type { PedidoStatus } from "@/lib/pedidos";
 import { pedidosQueryOptions, requireRole } from "@/lib/queries";
 
-const COBRAR: PedidoStatus[] = ["stock_verificado"];
-const PAGO: PedidoStatus[] = ["pago_solicitado", "comprobante_recibido"];
-const PRODUCCION: PedidoStatus[] = ["liberado_produccion"];
+/** Comercial aún no marcó pago (legacy / en espera). */
+const ESPERA_COMERCIAL: PedidoStatus[] = ["stock_verificado", "pago_solicitado", "comprobante_recibido"];
+/** Ya pagados por Comercial: Carnicero cortando. */
+const PAGADOS: PedidoStatus[] = ["liberado_produccion"];
 const CERRAR: PedidoStatus[] = ["listo_despacho", "notificado_cliente"];
 const PROCESADOS: PedidoStatus[] = ["archivado"];
 
@@ -25,8 +26,8 @@ export const Route = createFileRoute("/contable")({
 
 function ContablePage() {
   const { me } = Route.useRouteContext();
-  const [tab, setTab] = useState("cobrar");
-  const all = [...COBRAR, ...PAGO, ...PRODUCCION, ...CERRAR, ...PROCESADOS] as PedidoStatus[];
+  const [tab, setTab] = useState("pagados");
+  const all = [...ESPERA_COMERCIAL, ...PAGADOS, ...CERRAR, ...PROCESADOS] as PedidoStatus[];
   const q = useQuery(pedidosQueryOptions(all));
 
   const queues = useMemo(() => {
@@ -34,56 +35,42 @@ function ContablePage() {
     const filter = (statuses: PedidoStatus[]) => list.filter((p) => statuses.includes(p.status));
     return [
       {
-        value: "cobrar",
-        label: "Por revisar / cobrar",
-        count: filter(COBRAR).length,
+        value: "pagados",
+        label: "Pagados / en corte",
+        count: filter(PAGADOS).length,
         hint: (
           <>
-            <p className="font-medium text-foreground">Stock ya confirmado: toca pedir el pago.</p>
+            <p className="font-medium text-foreground">Comercial ya marcó «Pago listo».</p>
             <p>
-              El Carnicero dijo que hay producto. Revisa el monto, envía al cliente el recibo (cuenta / QR) y solicita
-              el pago. Sin esto no se libera el corte.
+              Estos pedidos están pagados. El Carnicero está cortando. Cuando marque listo para despacho, pásalos a
+              «Por cerrar».
             </p>
           </>
         ),
         content: (
           <PedidosTable
-            pedidos={filter(COBRAR)}
-            emptyTitle="Nada por cobrar"
-            emptyDescription="Cuando el Carnicero confirme disponibilidad, aparecerán aquí."
+            pedidos={filter(PAGADOS)}
+            timer="produccion"
+            emptyTitle="Ningún pago confirmado aún"
+            emptyDescription="Cuando Comercial pulse «Pago listo», aparecerán aquí."
           />
         ),
       },
       {
-        value: "pago",
-        label: "Esperando / validar pago",
-        count: filter(PAGO).length,
+        value: "espera",
+        label: "Espera cobro comercial",
+        count: filter(ESPERA_COMERCIAL).length,
         hint: (
           <>
-            <p className="font-medium text-foreground">Recibo enviado; esperas o validas el pago.</p>
-            <p>
-              Cuando el cliente pague (o adjunte comprobante), valida el monto y libera a producción. Si el
-              comprobante no cuadra, recházalo para pedir otro.
-            </p>
-          </>
-        ),
-        content: <PedidosTable pedidos={filter(PAGO)} emptyTitle="Sin pagos pendientes" />,
-      },
-      {
-        value: "prod",
-        label: "En producción",
-        count: filter(PRODUCCION).length,
-        hint: (
-          <>
-            <p className="font-medium text-foreground">Ya liberaste; el Carnicero está cortando.</p>
-            <p>Solo seguimiento. El cronómetro corre desde que liberaste el pedido.</p>
+            <p className="font-medium text-foreground">Stock OK; Comercial está cobrando.</p>
+            <p>No hace falta que cobres tú. Cuando Comercial marque el pago, el pedido pasa a «Pagados / en corte».</p>
           </>
         ),
         content: (
           <PedidosTable
-            pedidos={filter(PRODUCCION)}
-            timer="produccion"
-            emptyTitle="Nadie está cortando ahora"
+            pedidos={filter(ESPERA_COMERCIAL)}
+            emptyTitle="Nada en espera"
+            emptyDescription="Pedidos con stock confirmado esperando el cobro de Comercial."
           />
         ),
       },
@@ -94,26 +81,26 @@ function ContablePage() {
         hint: (
           <>
             <p className="font-medium text-foreground">El Carnicero ya marcó listo para despacho.</p>
-            <p>Notifica al cliente y archiva el pedido para cerrar el ciclo.</p>
+            <p>Notifica al cliente y archiva el pedido para dejarlo terminado.</p>
           </>
         ),
         content: <PedidosTable pedidos={filter(CERRAR)} emptyTitle="Nada por cerrar" />,
       },
       {
         value: "procesados",
-        label: "Trabajos procesados",
+        label: "Terminados",
         count: filter(PROCESADOS).length,
         hint: (
           <>
-            <p className="font-medium text-foreground">Pedidos archivados.</p>
-            <p>Consulta histórica: el flujo ya terminó.</p>
+            <p className="font-medium text-foreground">Pedidos archivados / terminados.</p>
+            <p>El ciclo completo (stock, pago, corte y cierre) ya acabó.</p>
           </>
         ),
         content: (
           <PedidosTable
             pedidos={filter(PROCESADOS)}
             timer="duracion"
-            emptyTitle="Aún no hay trabajos procesados"
+            emptyTitle="Aún no hay trabajos terminados"
           />
         ),
       },
@@ -124,7 +111,7 @@ function ContablePage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Contable"
-        description="Tras el stock OK: solicitas el pago, lo validas y liberas el corte. Al final notificas y archivas."
+        description="Comercial marca el pago. Tú ves lo pagado en corte y cierras cuando el Carnicero termina."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>
