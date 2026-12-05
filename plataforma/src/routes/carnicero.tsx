@@ -70,7 +70,7 @@ function CarniceroPage() {
           <>
             <p className="font-medium text-foreground">Pedidos donde ya diste «Hecho».</p>
             <p>
-              Tu parte terminó. Comercial cobra y, con Contable, marcan listo para despacho. Aquí solo consultas.
+              Tu parte terminó. Comercial cobra y marca listo para despacho; Contable cierra. Aquí solo consultas.
             </p>
           </>
         ),

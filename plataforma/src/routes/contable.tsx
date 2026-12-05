@@ -10,7 +10,7 @@ import { pedidosQueryOptions, requireRole } from "@/lib/queries";
 
 /** Comercial aún no marcó pago (legacy / en espera). */
 const ESPERA_COMERCIAL: PedidoStatus[] = ["stock_verificado", "pago_solicitado", "comprobante_recibido"];
-/** Ya pagados: cronómetro activo; Comercial o Contable marcan listo. */
+/** Ya pagados: cronómetro activo; Comercial marca listo. */
 const PAGADOS: PedidoStatus[] = ["liberado_produccion"];
 const CERRAR: PedidoStatus[] = ["listo_despacho", "notificado_cliente"];
 const PROCESADOS: PedidoStatus[] = ["archivado"];
