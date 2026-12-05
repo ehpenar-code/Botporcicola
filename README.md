@@ -14,71 +14,123 @@ Repo: [ehpenar/porcicola-Bot](https://github.com/ehpenar/porcicola-Bot)
 
 ---
 
-## Flujo de compra y verificaciones (oficial)
+## Flujo de compra (oficial)
 
-Un solo pedido cambia de estado. Cada rol solo actúa en su turno.
+Un solo pedido cambia de estado. Cada rol actúa en su turno.  
+⏱ El **cronómetro de producción** arranca en la **primera** verificación de Comercial y se detiene con **Listo para despacho**.
 
-```text
-Cliente (WhatsApp)
-        │  bot confirma comanda
-        ▼
-   capturado          ← llega a Comercial («Por verificar»)
-        │
-        │  ① Comercial verifica (o rechaza / manda a corrección)
-        ▼
- verificado_comercial ← llega a Carnicero («Verificar stock»)
-        │
-        │  ② Carnicero marca por línea: Disponible / Hay menos / No hay
-        │     → Confirmar disponibilidad
-        │     → webhook n8n avisa al cliente (faltantes o cantidades menores)
-        ▼
-  stock_verificado    ← llega a Contable («Por revisar / cobrar»)
-        │
-        │  ③ Contable solicita pago → cliente recibe cuenta/QR
-        ▼
-  pago_solicitado
-        │  cliente paga + comprobante
-        ▼
- comprobante_recibido
-        │  ④ Contable valida pago y libera
-        ▼
- liberado_produccion  ← Carnicero corta / empaca
-        │  ⑤ Carnicero: listo para despacho
-        ▼
-  listo_despacho
-        │  ⑥ Contable notifica cliente y archiva
-        ▼
-    archivado
+### Camino feliz (diagrama)
+
+```mermaid
+flowchart TD
+  A[Cliente WhatsApp / captura manual] --> B[capturado]
+  B -->|Comercial: Pedido verificado| C[verificado_comercial]
+  C -->|Carnicero: Disponible/Hay menos/No hay + Hecho OK| D[stock_verificado]
+  D -->|Comercial: Pago listo| E[liberado_produccion]
+  E -->|Comercial: Marcar listo para despacho| F[listo_despacho]
+  F --> G[Trabajo terminado]
 ```
 
-### Quién verifica qué
+```text
+Cliente (WhatsApp) o captura manual
+        │
+        ▼
+   capturado                 ← Comercial «Por verificar»
+        │  ① Pedido verificado
+        │     (⏱ aquí arranca el cronómetro)
+        ▼
+ verificado_comercial        ← Carnicero «Por verificar»
+        │  ② Por producto: Disponible / Hay menos / No hay
+        │     → Hecho (si todo OK)
+        ▼
+  stock_verificado           ← Comercial «Por cobrar»
+        │  ③ Pago listo  (un clic; monto = valor según peso)
+        ▼
+ liberado_produccion         ← Comercial «En producción» (+ Contable consulta)
+        │  ④ Marcar listo para despacho
+        │     (⏱ se detiene el cronómetro)
+        ▼
+  listo_despacho             ← TERMINADO (sin cierre Contable)
+```
 
-| # | Verificación | Quién | Qué decide | Estado resultante |
-|---|--------------|-------|------------|-------------------|
-| 1 | Datos del pedido | **Comercial** | ¿La comanda es correcta? (cliente, productos, cantidades) | `verificado_comercial` o rechazo / corrección |
-| 2 | Stock / disponibilidad | **Carnicero** | Por cada producto: hay, hay menos, o no hay | `stock_verificado` + aviso WhatsApp |
-| 3 | Cobro | **Contable** | Solicitar pago al cliente | `pago_solicitado` |
-| 4 | Pago recibido | **Contable** | ¿El comprobante cuadra? → liberar a producción | `liberado_produccion` |
-| 5 | Producción | **Carnicero** | Corte y empaque terminados | `listo_despacho` |
-| 6 | Cierre | **Contable** | Avisar al cliente y archivar | `archivado` |
+### Paso a paso: rol y botones
 
-### Detalle de la verificación de stock (Carnicero)
+| # | Estado | Quién | Botones / acciones | Siguiente estado |
+|---|--------|-------|--------------------|------------------|
+| 0 | — | Bot o **Comercial** | Crear pedido (WhatsApp / manual / demo) | `capturado` |
+| 1 | `capturado` | **Comercial** | **Pedido verificado** | `verificado_comercial` |
+| 1b | `capturado` | **Comercial** | **Enviar a corrección** (nota: qué corregir) → parking interno «Por ajustar» | `en_correccion` |
+| 1c | `capturado` | **Comercial** | **Rechazar** (motivo) → histórico; no se deshace | `rechazado` |
+| 2 | `verificado_comercial` | **Carnicero** | Por línea: **Disponible** (+ peso), **Hay menos**, **No hay** → **Hecho** | `stock_verificado` (todo OK) o `en_correccion` (faltantes) |
+| 3 | `stock_verificado` | **Comercial** (también Contable) | **Pago listo** | `liberado_produccion` |
+| 3b | `stock_verificado` | **Comercial** | **Devolver a ajuste** | `en_correccion` |
+| 4 | `liberado_produccion` | **Comercial** | **Marcar listo para despacho** | `listo_despacho` (**fin**) |
 
-1. Tras Comercial, el pedido aparece en **Carnicero → Verificar stock**.
-2. Al abrir el pedido hay un panel con el listado de productos.
-3. Por cada línea el carnicero elige:
-   - **Disponible** — se confirma la cantidad pedida  
-   - **Hay menos** — indica la cantidad real disponible  
-   - **No hay** — cantidad disponible = 0  
-4. Al **Confirmar disponibilidad**:
-   - el monto estimado se recalcula con lo disponible  
-   - el pedido pasa a Contable (`stock_verificado`)  
-   - la plataforma hace `POST` al webhook n8n (`STOCK_WEBHOOK_URL`) con `chatId` + `mensaje` para el cliente  
+### Desvío: faltantes de stock
 
-Webhook (test actual):  
-`https://ehpenar.app.n8n.cloud/webhook/b4d0784c-8649-4c78-bc0d-285b2476296e`  
+```text
+Carnicero → Hecho (Hay menos / No hay)
+        ▼
+  en_correccion              ← Comercial «Por ajustar»
+        │  edita pedido (cliente, productos, cantidades)
+        │  → Reenviar a carnicero   → verificado_comercial
+        │  → Regresar a captura     → capturado
+        ▼
+  (vuelve stock → cobro → listo)
+```
 
-Detalle del payload: [`elementos/ENLACE_N8N_PLATAFORMA.md`](elementos/ENLACE_N8N_PLATAFORMA.md).
+**«Enviar a corrección»** desde `capturado` es un parking **interno de Comercial**: saca el pedido de «Por verificar» sin rechazarlo ni mandarlo al Carnicero, para arreglarlo y seguir.
+
+### Quién hace qué (resumen)
+
+| Rol | En el camino feliz | Al terminar su parte |
+|-----|--------------------|----------------------|
+| **Comercial** | Verifica → cobra (**Pago listo**) → **Listo para despacho** | Cierra el trabajo operativo |
+| **Carnicero** | Stock + peso → **Hecho** | Termina al confirmar stock OK |
+| **Contable** | Consulta pagos y cronómetro; puede marcar **Pago listo** | No cierra el pedido |
+| **General** | Puede actuar como cualquier rol | — |
+
+### Detalle stock (Carnicero)
+
+1. Pedido en **Carnicero → Por verificar** tras la verificación comercial.
+2. Panel de disponibilidad: por cada producto elige **Disponible** / **Hay menos** / **No hay** e ingresa peso si aplica.
+3. Pulsa **Hecho**:
+   - todo OK → `stock_verificado` (Comercial cobra); **acaba el trabajo del Carnicero**  
+   - faltantes → `en_correccion` (Comercial ajusta con el cliente)
+
+Webhook n8n de stock (si está configurado): `STOCK_WEBHOOK_URL`.  
+Detalle del enlace: [`elementos/ENLACE_N8N_PLATAFORMA.md`](elementos/ENLACE_N8N_PLATAFORMA.md).
+
+---
+
+## Estadísticas (panel General)
+
+Las métricas viven en **General → Panel** y **General → Estadísticas** (no en la cola Comercial).  
+Puedes filtrar gráficas y rankings por **7 días / 14 días / 4 semanas / 3 meses**.
+
+### Qué significa cada indicador
+
+| Indicador | Significado |
+|-----------|-------------|
+| **Capturados hoy** | Pedidos creados hoy (bot o manual). |
+| **Por verificar** | Pedidos en `capturado` esperando a Comercial. |
+| **Esperando pago** | Pedidos en stock / cobro pendiente (`stock_verificado`, rutas legacy de pago, etc.). |
+| **En producción** | Ya hay **Pago listo** (`liberado_produccion`) y aún no **Listo para despacho**. |
+| **Archivados hoy** | Pedidos archivados en el día (si aplica). |
+| **Tiempo hasta verificar** *(antes “SLA verificación”)* | Promedio de tiempo entre **crear el pedido** y que Comercial pulse **Pedido verificado**. Mide qué tan rápido Comercial atiende la cola. |
+| **Tiempo de pago (legacy)** *(antes “SLA pago”)* | Promedio entre **solicitar pago** y **recibir comprobante** (ruta antigua WhatsApp/QR). Con el flujo actual de **Pago listo** suele quedar vacío. |
+| **Tiempo de producción** *(antes “SLA producción”)* | Promedio del **cronómetro**: desde la **1ª verificación comercial** hasta **Listo para despacho**. |
+| **% comprobantes rechazados** | De los comprobantes ya resueltos, qué % fueron rechazados. |
+| **Cliente que más pagó** | Quien suma más `monto_pagado` en el periodo. |
+| **Cliente con más compras** | Quien tiene más pedidos en el periodo. |
+| **Pedido más rápido** | Pedido terminado con menor duración de producción (verificación → listo). |
+| **Pedidos por periodo** | Volumen de pedidos creados (días, semanas o meses). |
+| **Distribución por estado** | Cuántos pedidos hay en cada estado dentro del periodo. |
+
+### SLA en palabras simples
+
+- **Verificación** = “¿Cuánto tarda Comercial en revisar un pedido nuevo?”  
+- **Producción** = “¿Cuánto dura el pedido desde que Comercial lo aprueba hasta que lo da por listo?”  
 
 ---
 
@@ -97,9 +149,9 @@ porcicola-Bot/
 | Rol | Ruta | Función en el flujo |
 |-----|------|---------------------|
 | General | `/general` | KPIs, todos los pedidos, usuarios, config pago |
-| Comercial | `/comercial` | Verificar / rechazar / corregir / crear pedidos |
-| Carnicero | `/carnicero` | Verificar stock → (luego) producción → listo |
-| Contable | `/contable` | Cobrar (solo tras stock), validar pago, liberar, archivar |
+| Comercial | `/comercial` | Verificar, ajustar, **Pago listo**, **Listo para despacho** |
+| Carnicero | `/carnicero` | Stock + peso → **Hecho** (ahí termina su parte) |
+| Contable | `/contable` | Consulta pagos / cronómetro; opcional **Pago listo** |
 
 ### Modo demo
 
@@ -116,11 +168,10 @@ bun run dev   # http://localhost:8080
 
 Flujo de prueba sugerido:
 
-1. Comercial → Crear pedido demo → **Verificar pedido**
-2. Carnicero → **Verificar stock** (marcar disponibilidad) → Confirmar
-3. Contable → **Solicitar pago** → Adjuntar comprobante → **Validar pago y liberar**
-4. Carnicero → **Marcar listo para despacho**
-5. Contable → **Notificar cliente y archivar**
+1. Comercial → Crear pedido demo → **Pedido verificado**
+2. Carnicero → Disponible / peso → **Hecho**
+3. Comercial → **Pago listo**
+4. Comercial → **Marcar listo para despacho** (trabajo terminado)
 
 ### Enlace n8n → plataforma
 

@@ -1,5 +1,4 @@
-import type { Pedido, PedidoStatus } from "./pedidos";
-import { productionDurationMs } from "./pedidos";
+import { formatCOP, productionDurationMs, type Pedido, type PedidoStatus } from "./pedidos";
 
 function sameLocalDay(iso: string | null, ref: Date) {
   if (!iso) return false;
@@ -17,14 +16,40 @@ function diff(a: string | null, b: string | null) {
   return new Date(b).getTime() - new Date(a).getTime();
 }
 
+export type StatsPeriod = "7d" | "14d" | "4w" | "3m";
+
+export const STATS_PERIOD_LABEL: Record<StatsPeriod, string> = {
+  "7d": "7 días",
+  "14d": "14 días",
+  "4w": "4 semanas",
+  "3m": "3 meses",
+};
+
+export function periodDaySpan(period: StatsPeriod): number {
+  if (period === "7d") return 7;
+  if (period === "14d") return 14;
+  if (period === "4w") return 28;
+  return 90;
+}
+
+/** Pedidos creados dentro del periodo (días calendario hacia atrás, incluido hoy). */
+export function filterPedidosByPeriod(pedidos: Pedido[], period: StatsPeriod, now: Date = new Date()) {
+  const days = periodDaySpan(period);
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
+  return pedidos.filter((p) => new Date(p.created_at) >= start);
+}
+
 export type Kpis = {
   capturadosHoy: number;
   porVerificar: number;
   esperandoPago: number;
   enProduccion: number;
   archivadosHoy: number;
+  /** Promedio created_at → verified_at */
   slaVerificacionMs: number | null;
+  /** Promedio payment_requested_at → proof_received_at (ruta legacy) */
   slaPagoMs: number | null;
+  /** Promedio verified_at → prep_done_at (cronómetro de producción) */
   slaProduccionMs: number | null;
   pctComprobantesRechazados: number | null;
 };
@@ -40,8 +65,7 @@ export function computeKpis(
   return {
     capturadosHoy: pedidos.filter((p) => sameLocalDay(p.created_at, now)).length,
     porVerificar: count(["capturado"]),
-    // en_correccion = ajuste por faltantes de stock (Comercial)
-    esperandoPago: count(["verificado_comercial", "pago_solicitado", "comprobante_recibido"]),
+    esperandoPago: count(["stock_verificado", "verificado_comercial", "pago_solicitado", "comprobante_recibido"]),
     enProduccion: count(["liberado_produccion"]),
     archivadosHoy: pedidos.filter((p) => p.status === "archivado" && sameLocalDay(p.archived_at, now)).length,
     slaVerificacionMs: avg(pedidos.map((p) => diff(p.created_at, p.verified_at)).filter((x): x is number => x != null)),
@@ -57,34 +81,146 @@ function dayKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-const dayLabel = new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "short" });
+function weekKey(d: Date) {
+  const tmp = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = (tmp.getDay() + 6) % 7; // lunes = 0
+  tmp.setDate(tmp.getDate() - day);
+  return dayKey(tmp);
+}
 
-export function pedidosPorDia(pedidos: Pedido[], days = 14, now: Date = new Date()) {
-  const rows: { key: string; dia: string; pedidos: number; produccionMin: number | null }[] = [];
+function monthKey(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+const dayLabel = new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "short" });
+const monthLabel = new Intl.DateTimeFormat("es-CO", { month: "short", year: "2-digit" });
+
+export type SeriePunto = { key: string; label: string; pedidos: number; produccionMin: number | null };
+
+export function pedidosPorDia(pedidos: Pedido[], days = 14, now: Date = new Date()): SeriePunto[] {
+  const rows: SeriePunto[] = [];
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-    rows.push({ key: dayKey(d), dia: dayLabel.format(d), pedidos: 0, produccionMin: null });
+    rows.push({ key: dayKey(d), label: dayLabel.format(d), pedidos: 0, produccionMin: null });
   }
+  return fillSerie(rows, pedidos, (iso) => dayKey(new Date(iso)));
+}
+
+export function pedidosPorSemana(pedidos: Pedido[], weeks = 4, now: Date = new Date()): SeriePunto[] {
+  const rows: SeriePunto[] = [];
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  for (let i = weeks - 1; i >= 0; i--) {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - i * 7);
+    rows.push({ key: weekKey(d), label: `Sem ${dayLabel.format(d)}`, pedidos: 0, produccionMin: null });
+  }
+  return fillSerie(rows, pedidos, (iso) => weekKey(new Date(iso)));
+}
+
+export function pedidosPorMes(pedidos: Pedido[], months = 3, now: Date = new Date()): SeriePunto[] {
+  const rows: SeriePunto[] = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    rows.push({ key: monthKey(d), label: monthLabel.format(d), pedidos: 0, produccionMin: null });
+  }
+  return fillSerie(rows, pedidos, (iso) => monthKey(new Date(iso)));
+}
+
+function fillSerie(rows: SeriePunto[], pedidos: Pedido[], keyOf: (iso: string) => string) {
   const index = new Map(rows.map((r, i) => [r.key, i]));
-  const prodByDay = new Map<string, number[]>();
+  const prodByBucket = new Map<string, number[]>();
   for (const p of pedidos) {
-    const i = index.get(dayKey(new Date(p.created_at)));
+    const i = index.get(keyOf(p.created_at));
     if (i != null) rows[i]!.pedidos += 1;
     const dur = productionDurationMs(p);
     if (dur != null && p.prep_done_at) {
-      const k = dayKey(new Date(p.prep_done_at));
-      if (index.has(k)) prodByDay.set(k, [...(prodByDay.get(k) ?? []), dur]);
+      const k = keyOf(p.prep_done_at);
+      if (index.has(k)) prodByBucket.set(k, [...(prodByBucket.get(k) ?? []), dur]);
     }
   }
   for (const r of rows) {
-    const list = prodByDay.get(r.key);
+    const list = prodByBucket.get(r.key);
     if (list?.length) r.produccionMin = Math.round(list.reduce((a, b) => a + b, 0) / list.length / 60000);
   }
   return rows;
+}
+
+export function seriePorPeriodo(pedidos: Pedido[], period: StatsPeriod, now: Date = new Date()): SeriePunto[] {
+  if (period === "7d") return pedidosPorDia(pedidos, 7, now);
+  if (period === "14d") return pedidosPorDia(pedidos, 14, now);
+  if (period === "4w") return pedidosPorSemana(pedidos, 4, now);
+  return pedidosPorMes(pedidos, 3, now);
 }
 
 export function distribucionPorStatus(pedidos: Pedido[]) {
   const map = new Map<PedidoStatus, number>();
   for (const p of pedidos) map.set(p.status, (map.get(p.status) ?? 0) + 1);
   return [...map.entries()].map(([status, total]) => ({ status, total })).sort((a, b) => b.total - a.total);
+}
+
+function clienteKey(p: Pedido) {
+  const raw = (p.cliente_cedula || p.cliente_telefono || p.cliente_nombre || p.id).trim().toLowerCase();
+  return raw || p.id;
+}
+
+export type ClienteRanking = {
+  key: string;
+  nombre: string;
+  compras: number;
+  totalPagado: number;
+};
+
+export type RankingOperativo = {
+  clienteMasPagado: ClienteRanking | null;
+  clienteMasCompras: ClienteRanking | null;
+  pedidoMasRapido: { codigo: string; cliente: string; duracionMs: number } | null;
+};
+
+/** Rankings sobre pedidos del conjunto (idealmente ya filtrados por periodo). */
+export function computeRankings(pedidos: Pedido[]): RankingOperativo {
+  const byClient = new Map<string, ClienteRanking>();
+  for (const p of pedidos) {
+    const key = clienteKey(p);
+    const cur = byClient.get(key) ?? {
+      key,
+      nombre: p.cliente_nombre?.trim() || "Sin nombre",
+      compras: 0,
+      totalPagado: 0,
+    };
+    cur.compras += 1;
+    if (p.monto_pagado != null && p.monto_pagado > 0) cur.totalPagado += p.monto_pagado;
+    byClient.set(key, cur);
+  }
+  const clients = [...byClient.values()];
+  const clienteMasPagado = clients.slice().sort((a, b) => b.totalPagado - a.totalPagado)[0] ?? null;
+  const clienteMasCompras = clients.slice().sort((a, b) => b.compras - a.compras || b.totalPagado - a.totalPagado)[0] ?? null;
+
+  let pedidoMasRapido: RankingOperativo["pedidoMasRapido"] = null;
+  for (const p of pedidos) {
+    const dur = productionDurationMs(p);
+    if (dur == null || dur < 0) continue;
+    if (!pedidoMasRapido || dur < pedidoMasRapido.duracionMs) {
+      pedidoMasRapido = {
+        codigo: p.codigo,
+        cliente: p.cliente_nombre?.trim() || "Sin nombre",
+        duracionMs: dur,
+      };
+    }
+  }
+
+  return {
+    clienteMasPagado: clienteMasPagado?.totalPagado ? clienteMasPagado : null,
+    clienteMasCompras,
+    pedidoMasRapido,
+  };
+}
+
+export function formatRankingPagado(c: ClienteRanking | null) {
+  if (!c || c.totalPagado <= 0) return { title: "—", hint: "Sin pagos registrados en el periodo" };
+  return { title: c.nombre, hint: `${formatCOP(c.totalPagado)} · ${c.compras} pedido(s)` };
+}
+
+export function formatRankingCompras(c: ClienteRanking | null) {
+  if (!c) return { title: "—", hint: "Sin pedidos en el periodo" };
+  return { title: c.nombre, hint: `${c.compras} compra(s)${c.totalPagado > 0 ? ` · ${formatCOP(c.totalPagado)}` : ""}` };
 }

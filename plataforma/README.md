@@ -25,27 +25,28 @@ bun run dev   # http://localhost:8080
 
 `VITE_DEMO_MODE=true` solo si quieres demo local sin Supabase.
 
-## Flujo de compra y verificaciones
+## Flujo de compra (resumen)
 
 ```text
-Cliente (bot) → capturado
-  → ① Comercial verifica → verificado_comercial
-  → ② Carnicero confirma stock
-       · Todo OK → stock_verificado → Contable
-       · Hay menos / no hay → en_correccion → Comercial (contacta al cliente,
-         edita el pedido y «Reenviar a carnicero»)
-  → ③ Contable cobra y valida pago → liberado_produccion
-  → ④ Carnicero produce → listo_despacho
-  → ⑤ Contable notifica y archiva
+capturado
+  → Comercial: Pedido verificado          (⏱ arranca cronómetro)
+  → Carnicero: Disponible/… + Hecho
+       · OK → stock_verificado
+       · faltantes → en_correccion → Comercial ajusta → reenvía
+  → Comercial: Pago listo → liberado_produccion
+  → Comercial: Listo para despacho        (⏱ para; trabajo terminado)
 ```
 
-| Verificación | Rol | Resultado |
-|--------------|-----|-----------|
-| Datos del pedido | Comercial | `verificado_comercial` |
-| Stock por producto | Carnicero | OK → Contable; faltantes → Comercial ajusta |
-| Pago | Contable | libera a producción |
+| Paso | Rol | Botón principal |
+|------|-----|-----------------|
+| Datos del pedido | Comercial | Pedido verificado |
+| Stock | Carnicero | Hecho |
+| Cobro | Comercial | Pago listo |
+| Fin | Comercial | Listo para despacho |
 
-Detalle completo en el [README del monorepo](../README.md#flujo-de-compra-y-verificaciones-oficial).
+Detalle completo (diagrama + desvíos): [README del monorepo](../README.md#flujo-de-compra-oficial).
+
+Significado de KPIs / SLA y rankings: [Estadísticas](../README.md#estadísticas-panel-general).
 
 ## Deploy Netlify
 
