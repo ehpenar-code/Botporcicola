@@ -12,8 +12,8 @@ import { pedidosQueryOptions, requireRole } from "@/lib/queries";
 const ESPERA_COMERCIAL: PedidoStatus[] = ["stock_verificado", "pago_solicitado", "comprobante_recibido"];
 /** Ya pagados: cronómetro activo; Comercial marca listo. */
 const PAGADOS: PedidoStatus[] = ["liberado_produccion"];
-const CERRAR: PedidoStatus[] = ["listo_despacho", "notificado_cliente"];
-const PROCESADOS: PedidoStatus[] = ["archivado"];
+/** Terminados: «Listo para despacho» basta; sin paso de cierre Contable. */
+const PROCESADOS: PedidoStatus[] = ["listo_despacho", "notificado_cliente", "archivado"];
 
 export const Route = createFileRoute("/contable")({
   beforeLoad: async ({ context }) => {
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/contable")({
 function ContablePage() {
   const { me } = Route.useRouteContext();
   const [tab, setTab] = useState("pagados");
-  const all = [...ESPERA_COMERCIAL, ...PAGADOS, ...CERRAR, ...PROCESADOS] as PedidoStatus[];
+  const all = [...ESPERA_COMERCIAL, ...PAGADOS, ...PROCESADOS] as PedidoStatus[];
   const q = useQuery(pedidosQueryOptions(all));
 
   const queues = useMemo(() => {
@@ -43,7 +43,7 @@ function ContablePage() {
             <p className="font-medium text-foreground">Comercial ya marcó «Pago listo».</p>
             <p>
               El cronómetro corre desde la verificación comercial. Cuando Comercial marque{" "}
-              <strong>Listo para despacho</strong>, el pedido pasa a «Por cerrar».
+              <strong>Listo para despacho</strong>, el trabajo queda terminado (aparece en «Terminados»).
             </p>
           </>
         ),
@@ -76,25 +76,16 @@ function ContablePage() {
         ),
       },
       {
-        value: "cerrar",
-        label: "Por cerrar",
-        count: filter(CERRAR).length,
-        hint: (
-          <>
-            <p className="font-medium text-foreground">Ya marcados listos para despacho.</p>
-            <p>Notifica al cliente y archiva el pedido para dejarlo terminado.</p>
-          </>
-        ),
-        content: <PedidosTable pedidos={filter(CERRAR)} emptyTitle="Nada por cerrar" timer="duracion" />,
-      },
-      {
         value: "procesados",
         label: "Terminados",
         count: filter(PROCESADOS).length,
         hint: (
           <>
-            <p className="font-medium text-foreground">Pedidos archivados / terminados.</p>
-            <p>El ciclo completo ya acabó. Aquí ves la duración total de producción.</p>
+            <p className="font-medium text-foreground">Trabajo terminado.</p>
+            <p>
+              Comercial ya marcó listo para despacho (o el pedido quedó archivado). Aquí ves la duración de
+              producción. No hay más acciones.
+            </p>
           </>
         ),
         content: (
@@ -112,7 +103,7 @@ function ContablePage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Contable"
-        description="Ves lo pagado con cronómetro de producción. Cuando Comercial marque listo para despacho, cierras el pedido."
+        description="Consultas pagos y el cronómetro. «Listo para despacho» de Comercial da el trabajo por terminado."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>

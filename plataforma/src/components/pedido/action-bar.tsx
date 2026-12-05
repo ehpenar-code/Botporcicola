@@ -103,9 +103,9 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
     confirm: {
       title: "¿Pedido listo para despacho?",
       description:
-        "Se detiene el cronómetro de producción (que corre desde la verificación comercial). Contable podrá notificar al cliente y archivar.",
+        "Se detiene el cronómetro de producción (desde la verificación comercial). Con esto el trabajo queda terminado.",
     },
-    successToast: "Pedido listo para despacho. Contable puede cerrar.",
+    successToast: "Pedido listo para despacho. Trabajo terminado.",
   },
   notificar_cliente_y_archivar: {
     label: "Notificar cliente y archivar",
@@ -184,7 +184,9 @@ function readOnlyMessage(role: AppRole | null, status: PedidoStatus) {
     return "Esperando que el Carnicero confirme stock («Hecho»).";
   if (role === "comercial" && status === "stock_verificado")
     return "Cobra al cliente y pulsa «Pago listo» (botón verde arriba o abajo).";
-  if (["archivado", "rechazado", "cancelado"].includes(status)) return "Pedido cerrado. Solo lectura.";
+  if (status === "listo_despacho") return "Trabajo terminado (listo para despacho). Solo lectura.";
+  if (["archivado", "rechazado", "cancelado", "notificado_cliente"].includes(status))
+    return "Pedido cerrado. Solo lectura.";
   const rol = role ? ROLE_LABEL[role] : "sin rol";
   return `No hay acciones disponibles para ${rol} en este estado.`;
 }

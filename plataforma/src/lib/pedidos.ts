@@ -140,11 +140,8 @@ export const TRANSITIONS: Transition[] = [
   { from: "pago_solicitado", to: "cancelado", role: "contable", accion: "cancelar_pedido", requiresNote: true },
   { from: "comprobante_recibido", to: "liberado_produccion", role: "contable", accion: "validar_pago_y_liberar", requiresNote: false },
   { from: "comprobante_recibido", to: "pago_solicitado", role: "contable", accion: "rechazar_comprobante", requiresNote: true },
-  // Listo para despacho: solo Comercial (el Carnicero termina en stock «Hecho»)
+  // Listo para despacho: solo Comercial; con eso el trabajo queda terminado (sin cierre Contable)
   { from: "liberado_produccion", to: "listo_despacho", role: "comercial", accion: "marcar_listo_despacho", requiresNote: false },
-  { from: "listo_despacho", to: "notificado_cliente", role: "contable", accion: "notificar_cliente", requiresNote: false },
-  { from: "listo_despacho", to: "archivado", role: "contable", accion: "notificar_cliente_y_archivar", requiresNote: false },
-  { from: "notificado_cliente", to: "archivado", role: "contable", accion: "archivar", requiresNote: false },
 ];
 
 export function findTransition(from: PedidoStatus, to: PedidoStatus, role?: AppRole | null) {

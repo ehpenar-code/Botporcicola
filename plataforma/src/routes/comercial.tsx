@@ -19,9 +19,10 @@ const VERIFICADOS: PedidoStatus[] = ["verificado_comercial"];
 const POR_COBRAR: PedidoStatus[] = ["stock_verificado"];
 /** Pagados: cronómetro activo; marcar listo para despacho. */
 const EN_PRODUCCION: PedidoStatus[] = ["liberado_produccion"];
-/** Ya listos / en cierre. */
-const EN_CIERRE: PedidoStatus[] = ["pago_solicitado", "comprobante_recibido", "listo_despacho", "notificado_cliente"];
-const HISTORICO: PedidoStatus[] = ["archivado", "rechazado", "cancelado"];
+/** Legacy cobro WhatsApp / QR. */
+const EN_CIERRE: PedidoStatus[] = ["pago_solicitado", "comprobante_recibido"];
+/** Terminados: listo para despacho cierra el trabajo. */
+const HISTORICO: PedidoStatus[] = ["listo_despacho", "notificado_cliente", "archivado", "rechazado", "cancelado"];
 
 export const Route = createFileRoute("/comercial")({
   beforeLoad: async ({ context }) => {
@@ -140,8 +141,8 @@ function ComercialPage() {
           <>
             <p className="font-medium text-foreground">Pago listo: cronómetro activo.</p>
             <p>
-              Cuando el pedido esté listo para el cliente, marca <strong>Listo para despacho</strong> (detiene el
-              cronómetro).
+              Cuando el pedido esté listo, marca <strong>Listo para despacho</strong>: detiene el cronómetro y da el
+              trabajo por terminado.
             </p>
           </>
         ),
@@ -156,27 +157,27 @@ function ComercialPage() {
       },
       {
         value: "proceso",
-        label: "En cierre",
+        label: "Cobro legacy",
         count: filter(EN_CIERRE).length,
         hint: (
           <>
-            <p className="font-medium text-foreground">Pedidos ya listos o en pasos legacy de cobro.</p>
-            <p>Contable puede notificar y archivar. Aquí es seguimiento.</p>
+            <p className="font-medium text-foreground">Pasos antiguos de cobro (WhatsApp / QR).</p>
+            <p>Solo si quedó algún pedido en esa ruta. El flujo normal es «Pago listo».</p>
           </>
         ),
-        content: <PedidosTable pedidos={filter(EN_CIERRE)} emptyTitle="Nada en cierre" timer="cola" />,
+        content: <PedidosTable pedidos={filter(EN_CIERRE)} emptyTitle="Nada en cobro legacy" timer="cola" />,
       },
       {
         value: "historico",
-        label: "Histórico",
+        label: "Terminados",
         count: filter(HISTORICO).length,
         hint: (
           <>
-            <p className="font-medium text-foreground">Pedidos ya cerrados.</p>
-            <p>Archivados, rechazados o cancelados. Solo consulta.</p>
+            <p className="font-medium text-foreground">Trabajo terminado.</p>
+            <p>Listos para despacho, archivados, rechazados o cancelados. Solo consulta.</p>
           </>
         ),
-        content: <PedidosTable pedidos={filter(HISTORICO)} timer="ninguno" emptyTitle="Sin histórico aún" />,
+        content: <PedidosTable pedidos={filter(HISTORICO)} timer="duracion" emptyTitle="Sin terminados aún" />,
       },
     ];
   }, [q.data]);
