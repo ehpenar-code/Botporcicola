@@ -42,8 +42,8 @@ function ContablePage() {
           <>
             <p className="font-medium text-foreground">Comercial ya marcó «Pago listo».</p>
             <p>
-              El cronómetro corre desde la verificación comercial. Tú o Comercial pueden marcar{" "}
-              <strong>Listo para despacho</strong>; luego el pedido pasa a «Por cerrar».
+              El cronómetro corre desde la verificación comercial. Cuando Comercial marque{" "}
+              <strong>Listo para despacho</strong>, el pedido pasa a «Por cerrar».
             </p>
           </>
         ),
@@ -112,7 +112,7 @@ function ContablePage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Contable"
-        description="Ves lo pagado con cronómetro de producción, puedes marcar listo para despacho y cierras el pedido."
+        description="Ves lo pagado con cronómetro de producción. Cuando Comercial marque listo para despacho, cierras el pedido."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>

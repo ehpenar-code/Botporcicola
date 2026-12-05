@@ -103,9 +103,9 @@ const BY_ACCION: Record<string, Omit<ActionDef, "id" | "to">> = {
     confirm: {
       title: "¿Pedido listo para despacho?",
       description:
-        "Se detiene el cronómetro de producción (que corre desde la verificación comercial). Contable podrá notificar al cliente.",
+        "Se detiene el cronómetro de producción (que corre desde la verificación comercial). Contable podrá notificar al cliente y archivar.",
     },
-    successToast: "Pedido listo para despacho",
+    successToast: "Pedido listo para despacho. Contable puede cerrar.",
   },
   notificar_cliente_y_archivar: {
     label: "Notificar cliente y archivar",
