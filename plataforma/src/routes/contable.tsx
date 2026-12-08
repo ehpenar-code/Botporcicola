@@ -8,11 +8,12 @@ import { QueueTabs } from "@/components/common/queue-tabs";
 import type { PedidoStatus } from "@/lib/pedidos";
 import { pedidosQueryOptions, requireRole } from "@/lib/queries";
 
-/** Comercial aún no marcó pago (legacy / en espera). */
+/** Stock OK; Comercial aún no marcó pago (o legacy). */
 const ESPERA_COMERCIAL: PedidoStatus[] = ["stock_verificado", "pago_solicitado", "comprobante_recibido"];
-/** Ya pagados: cronómetro activo; Comercial marca listo. */
+/** Comercial marcó «Pago listo»: Contable verifica. */
+const POR_VERIFICAR_PAGO: PedidoStatus[] = ["pago_marcado"];
+/** Pago verificado: Comercial puede cerrar con listo despacho. */
 const PAGADOS: PedidoStatus[] = ["liberado_produccion"];
-/** Terminados: «Listo para despacho» basta; sin paso de cierre Contable. */
 const PROCESADOS: PedidoStatus[] = ["listo_despacho", "notificado_cliente", "archivado"];
 
 export const Route = createFileRoute("/contable")({
@@ -26,8 +27,8 @@ export const Route = createFileRoute("/contable")({
 
 function ContablePage() {
   const { me } = Route.useRouteContext();
-  const [tab, setTab] = useState("pagados");
-  const all = [...ESPERA_COMERCIAL, ...PAGADOS, ...PROCESADOS] as PedidoStatus[];
+  const [tab, setTab] = useState("verificar");
+  const all = [...ESPERA_COMERCIAL, ...POR_VERIFICAR_PAGO, ...PAGADOS, ...PROCESADOS] as PedidoStatus[];
   const q = useQuery(pedidosQueryOptions(all));
 
   const queues = useMemo(() => {
@@ -35,23 +36,22 @@ function ContablePage() {
     const filter = (statuses: PedidoStatus[]) => list.filter((p) => statuses.includes(p.status));
     return [
       {
-        value: "pagados",
-        label: "Pagados / en producción",
-        count: filter(PAGADOS).length,
+        value: "verificar",
+        label: "Por verificar pago",
+        count: filter(POR_VERIFICAR_PAGO).length,
         hint: (
           <>
             <p className="font-medium text-foreground">Comercial ya marcó «Pago listo».</p>
             <p>
-              El cronómetro corre desde la verificación comercial. Cuando Comercial marque{" "}
-              <strong>Listo para despacho</strong>, el trabajo queda terminado (aparece en «Terminados»).
+              Abre el pedido y pulsa <strong>Pago verificado</strong>. Así Comercial podrá marcar listo para despacho.
             </p>
           </>
         ),
         content: (
           <PedidosTable
-            pedidos={filter(PAGADOS)}
+            pedidos={filter(POR_VERIFICAR_PAGO)}
             timer="produccion"
-            emptyTitle="Ningún pago confirmado aún"
+            emptyTitle="Nada por verificar"
             emptyDescription="Cuando Comercial pulse «Pago listo», aparecerán aquí."
           />
         ),
@@ -63,7 +63,7 @@ function ContablePage() {
         hint: (
           <>
             <p className="font-medium text-foreground">Stock OK; Comercial está cobrando.</p>
-            <p>Cuando Comercial marque el pago, el pedido pasa a «Pagados / en producción».</p>
+            <p>Cuando marque «Pago listo», el pedido pasa a «Por verificar pago».</p>
           </>
         ),
         content: (
@@ -76,16 +76,31 @@ function ContablePage() {
         ),
       },
       {
+        value: "pagados",
+        label: "Pago verificado",
+        count: filter(PAGADOS).length,
+        hint: (
+          <>
+            <p className="font-medium text-foreground">Ya verificaste el pago.</p>
+            <p>Comercial debe marcar «Listo para despacho» para terminar el proceso.</p>
+          </>
+        ),
+        content: (
+          <PedidosTable
+            pedidos={filter(PAGADOS)}
+            timer="produccion"
+            emptyTitle="Ningún pago verificado aún"
+          />
+        ),
+      },
+      {
         value: "procesados",
         label: "Terminados",
         count: filter(PROCESADOS).length,
         hint: (
           <>
             <p className="font-medium text-foreground">Trabajo terminado.</p>
-            <p>
-              Comercial ya marcó listo para despacho (o el pedido quedó archivado). Aquí ves la duración de
-              producción. No hay más acciones.
-            </p>
+            <p>Comercial ya marcó listo para despacho. Solo consulta.</p>
           </>
         ),
         content: (
@@ -103,7 +118,7 @@ function ContablePage() {
     <RoleLayout me={me}>
       <PageHeader
         title="Contable"
-        description="Consultas pagos y el cronómetro. «Listo para despacho» de Comercial da el trabajo por terminado."
+        description="Verificas el pago que marcó Comercial («Pago verificado»). Las notificaciones avisan cuando llega un cobro."
       />
       <PageBody>{q.isLoading ? <PageSkeleton /> : <QueueTabs queues={queues} value={tab} onChange={setTab} />}</PageBody>
     </RoleLayout>

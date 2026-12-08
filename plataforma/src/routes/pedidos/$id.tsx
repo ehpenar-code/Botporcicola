@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { RoleLayout } from "@/components/layout/role-layout";
 import { PageSkeleton } from "@/components/common/page";
 import { Button } from "@/components/ui/button";
-import { ActionBar, PagoListoPanel } from "@/components/pedido/action-bar";
+import { ActionBar, PagoListoPanel, PagoVerificadoPanel } from "@/components/pedido/action-bar";
 import {
   ClientePanel,
   ComprobantesPanel,
@@ -86,6 +86,7 @@ function PedidoDetailPage() {
           <StockCheckPanel detail={detail} role={me.role} />
         </PanelErrorBoundary>
         <PagoListoPanel detail={detail} role={me.role} />
+        <PagoVerificadoPanel detail={detail} role={me.role} />
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
             <ClientePanel pedido={pedido} editable={editable} onEdit={() => setEditOpen(true)} />

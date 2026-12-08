@@ -43,9 +43,9 @@ export function DetailHeader({ pedido }: { pedido: Pedido }) {
   const stamps: [string, string | null][] = [
     ["Creado", pedido.created_at],
     ["Verificado", pedido.verified_at],
-    ["Pago solicitado", pedido.payment_requested_at],
+    ["Pago marcado", pedido.payment_requested_at],
     ["Comprobante", pedido.proof_received_at],
-    ["Liberado", pedido.released_at],
+    ["Pago verificado", pedido.released_at],
     ["Listo", pedido.prep_done_at],
     ["Cliente notificado", pedido.client_notified_at],
     ["Archivado", pedido.archived_at],

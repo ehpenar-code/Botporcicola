@@ -25,10 +25,11 @@ Un solo pedido cambia de estado. Cada rol actúa en su turno.
 flowchart TD
   A[Cliente WhatsApp / captura manual] --> B[capturado]
   B -->|Comercial: Pedido verificado| C[verificado_comercial]
-  C -->|Carnicero: Disponible/Hay menos/No hay + Hecho OK| D[stock_verificado]
-  D -->|Comercial: Pago listo| E[liberado_produccion]
-  E -->|Comercial: Marcar listo para despacho| F[listo_despacho]
-  F --> G[Trabajo terminado]
+  C -->|Carnicero: Hecho OK| D[stock_verificado]
+  D -->|Comercial: Pago listo| E[pago_marcado]
+  E -->|Contable: Pago verificado| F[liberado_produccion]
+  F -->|Comercial: Listo para despacho| G[listo_despacho]
+  G --> H[Trabajo terminado]
 ```
 
 ```text
@@ -36,21 +37,26 @@ Cliente (WhatsApp) o captura manual
         │
         ▼
    capturado                 ← Comercial «Por verificar»
-        │  ① Pedido verificado
-        │     (⏱ aquí arranca el cronómetro)
+        │  ① Pedido verificado  (⏱ arranca cronómetro)
+        │     → notificación sonido a Carnicero
         ▼
  verificado_comercial        ← Carnicero «Por verificar»
-        │  ② Por producto: Disponible / Hay menos / No hay
-        │     → Hecho (si todo OK)
+        │  ② Disponible / Hay menos / No hay → Hecho
+        │     → notificación a Comercial (stock OK o faltantes)
         ▼
   stock_verificado           ← Comercial «Por cobrar»
-        │  ③ Pago listo  (un clic; monto = valor según peso)
+        │  ③ Pago listo (solo Comercial)
+        │     → notificación sonido a Contable
         ▼
- liberado_produccion         ← Comercial «En producción» (+ Contable consulta)
-        │  ④ Marcar listo para despacho
-        │     (⏱ se detiene el cronómetro)
+  pago_marcado               ← Contable «Por verificar pago»
+        │  ④ Pago verificado
+        │     → notificación sonido a Comercial
         ▼
-  listo_despacho             ← TERMINADO (sin cierre Contable)
+ liberado_produccion         ← Comercial «Listo para cerrar»
+        │  ⑤ Marcar listo para despacho
+        │     → notificación sonido a TODOS  (⏱ para)
+        ▼
+  listo_despacho             ← TERMINADO
 ```
 
 ### Paso a paso: rol y botones
@@ -62,9 +68,10 @@ Cliente (WhatsApp) o captura manual
 | 1b | `capturado` | **Comercial** | **Enviar a corrección** (nota: qué corregir) → parking interno «Por ajustar» | `en_correccion` |
 | 1c | `capturado` | **Comercial** | **Rechazar** (motivo) → histórico; no se deshace | `rechazado` |
 | 2 | `verificado_comercial` | **Carnicero** | Por línea: **Disponible** (+ peso), **Hay menos**, **No hay** → **Hecho** | `stock_verificado` (todo OK) o `en_correccion` (faltantes) |
-| 3 | `stock_verificado` | **Comercial** (también Contable) | **Pago listo** | `liberado_produccion` |
+| 3 | `stock_verificado` | **Comercial** | **Pago listo** | `pago_marcado` |
 | 3b | `stock_verificado` | **Comercial** | **Devolver a ajuste** | `en_correccion` |
-| 4 | `liberado_produccion` | **Comercial** | **Marcar listo para despacho** | `listo_despacho` (**fin**) |
+| 4 | `pago_marcado` | **Contable** | **Pago verificado** | `liberado_produccion` |
+| 5 | `liberado_produccion` | **Comercial** | **Marcar listo para despacho** | `listo_despacho` (**fin**) |
 
 ### Desvío: faltantes de stock
 
@@ -85,10 +92,21 @@ Carnicero → Hecho (Hay menos / No hay)
 
 | Rol | En el camino feliz | Al terminar su parte |
 |-----|--------------------|----------------------|
-| **Comercial** | Verifica → cobra (**Pago listo**) → **Listo para despacho** | Cierra el trabajo operativo |
-| **Carnicero** | Stock + peso → **Hecho** | Termina al confirmar stock OK |
-| **Contable** | Consulta pagos y cronómetro; puede marcar **Pago listo** | No cierra el pedido |
-| **General** | Puede actuar como cualquier rol | — |
+| **Comercial** | Verifica → **Pago listo** → (espera Contable) → **Listo para despacho** | Cierra el trabajo |
+| **Carnicero** | Stock + peso → **Hecho** | Termina al confirmar stock |
+| **Contable** | **Pago verificado** tras el cobro de Comercial | No cierra el pedido |
+| **General** | Puede actuar como cualquier rol + estadísticas | — |
+
+### Notificaciones con sonido
+
+| Evento | Quién recibe |
+|--------|----------------|
+| Pedido pasa a **Verificado** | Carnicero |
+| Carnicero **Hecho** (stock OK) | Comercial |
+| Carnicero **Hecho** (faltantes → corrección) | Comercial (mensaje de faltantes) |
+| Comercial **Pago listo** | Contable |
+| Contable **Pago verificado** | Comercial |
+| Comercial **Listo para despacho** | Todos los roles |
 
 ### Detalle stock (Carnicero)
 

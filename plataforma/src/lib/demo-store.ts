@@ -238,7 +238,15 @@ export function demoTransicionar(
     throw new Error(`Tu rol (${effectiveRole}) no puede realizar esta acción (requiere ${t.role})`);
   }
   if (t.requiresNote && !nota.trim()) throw new Error("Debes escribir una nota para esta acción");
-  if (to === "liberado_produccion" && !(montoPagado != null && montoPagado > 0)) throw new Error("Indica el monto pagado");
+  if (to === "pago_marcado" && !(montoPagado != null && montoPagado > 0)) throw new Error("Indica el monto pagado");
+  if (
+    to === "liberado_produccion" &&
+    (p.status === "pago_solicitado" || p.status === "comprobante_recibido") &&
+    !(montoPagado != null && montoPagado > 0) &&
+    !(p.monto_pagado != null && p.monto_pagado > 0)
+  ) {
+    throw new Error("Indica el monto pagado");
+  }
 
   const from = p.status;
   const ts = now();
@@ -256,10 +264,14 @@ export function demoTransicionar(
     }
   }
   if (to === "pago_solicitado") p.payment_requested_at = ts;
+  if (to === "pago_marcado") {
+    if (!p.payment_requested_at) p.payment_requested_at = ts;
+    p.monto_pagado = montoPagado;
+  }
   if (to === "comprobante_recibido") p.proof_received_at = ts;
   if (to === "liberado_produccion") {
     p.released_at = ts;
-    p.monto_pagado = montoPagado;
+    if (montoPagado != null && montoPagado > 0) p.monto_pagado = montoPagado;
     for (const c of data.comprobantes) {
       if (c.pedido_id === pedidoId && c.resultado === "pendiente") {
         c.resultado = "aceptado";

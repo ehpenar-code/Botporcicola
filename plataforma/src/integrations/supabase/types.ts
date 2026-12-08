@@ -598,6 +598,7 @@ export type Database = {
         | "capturado"
         | "verificado_comercial"
         | "stock_verificado"
+        | "pago_marcado"
         | "pago_solicitado"
         | "comprobante_recibido"
         | "liberado_produccion"
@@ -743,6 +744,7 @@ export const Constants = {
         "capturado",
         "verificado_comercial",
         "stock_verificado",
+        "pago_marcado",
         "pago_solicitado",
         "comprobante_recibido",
         "liberado_produccion",

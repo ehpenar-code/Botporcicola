@@ -38,6 +38,7 @@ export const STATUS_LABEL: Record<PedidoStatus, string> = {
   capturado: "Capturado",
   verificado_comercial: "Verificado",
   stock_verificado: "Stock verificado",
+  pago_marcado: "Pago marcado",
   pago_solicitado: "Pago solicitado",
   comprobante_recibido: "Comprobante recibido",
   liberado_produccion: "En producción",
@@ -54,6 +55,7 @@ export const STATUS_CLASS: Record<PedidoStatus, string> = {
   capturado: "bg-status-capturado/10 text-status-capturado border-status-capturado/30",
   verificado_comercial: "bg-status-verificado/10 text-status-verificado border-status-verificado/30",
   stock_verificado: "bg-status-verificado/15 text-status-verificado border-status-verificado/40",
+  pago_marcado: "bg-status-pago/15 text-status-pago border-status-pago/40",
   pago_solicitado: "bg-status-pago/12 text-status-pago border-status-pago/35",
   comprobante_recibido: "bg-status-comprobante/12 text-status-comprobante border-status-comprobante/35",
   liberado_produccion: "bg-status-produccion/10 text-status-produccion border-status-produccion/35",
@@ -69,6 +71,7 @@ export const STATUS_DOT: Record<PedidoStatus, string> = {
   capturado: "bg-status-capturado",
   verificado_comercial: "bg-status-verificado",
   stock_verificado: "bg-status-verificado",
+  pago_marcado: "bg-status-pago",
   pago_solicitado: "bg-status-pago",
   comprobante_recibido: "bg-status-comprobante",
   liberado_produccion: "bg-status-produccion",
@@ -98,6 +101,7 @@ export const ACCION_LABEL: Record<string, string> = {
   regresar_a_captura: "Regresado a captura",
   solicitar_pago: "Solicitar pago al cliente",
   marcar_pago_listo: "Pago listo",
+  verificar_pago: "Pago verificado",
   devolver_a_comercial: "Devuelto a comercial",
   aviso_stock_cliente: "Aviso de stock al cliente",
   marcar_comprobante_recibido: "Comprobante recibido",
@@ -126,11 +130,11 @@ export const TRANSITIONS: Transition[] = [
   { from: "capturado", to: "verificado_comercial", role: "comercial", accion: "verificar_pedido", requiresNote: false },
   { from: "capturado", to: "rechazado", role: "comercial", accion: "rechazar_pedido", requiresNote: true },
   { from: "capturado", to: "en_correccion", role: "comercial", accion: "enviar_a_correccion", requiresNote: true },
-  // Carnicero stock OK → cobro (Comercial o Contable) → Carnicero corta
+  // Carnicero stock → Comercial cobro → Contable verifica → Comercial cierra
   { from: "verificado_comercial", to: "stock_verificado", role: "carnicero", accion: "verificar_stock", requiresNote: false },
-  { from: "stock_verificado", to: "liberado_produccion", role: "comercial", accion: "marcar_pago_listo", requiresNote: false },
-  { from: "stock_verificado", to: "liberado_produccion", role: "contable", accion: "marcar_pago_listo", requiresNote: false },
+  { from: "stock_verificado", to: "pago_marcado", role: "comercial", accion: "marcar_pago_listo", requiresNote: false },
   { from: "stock_verificado", to: "en_correccion", role: "comercial", accion: "devolver_a_comercial", requiresNote: true },
+  { from: "pago_marcado", to: "liberado_produccion", role: "contable", accion: "verificar_pago", requiresNote: false },
   { from: "en_correccion", to: "capturado", role: "comercial", accion: "regresar_a_captura", requiresNote: false },
   { from: "en_correccion", to: "verificado_comercial", role: "comercial", accion: "verificar_pedido", requiresNote: false },
   // Legacy Contable (WhatsApp / QR)
@@ -140,7 +144,7 @@ export const TRANSITIONS: Transition[] = [
   { from: "pago_solicitado", to: "cancelado", role: "contable", accion: "cancelar_pedido", requiresNote: true },
   { from: "comprobante_recibido", to: "liberado_produccion", role: "contable", accion: "validar_pago_y_liberar", requiresNote: false },
   { from: "comprobante_recibido", to: "pago_solicitado", role: "contable", accion: "rechazar_comprobante", requiresNote: true },
-  // Listo para despacho: solo Comercial; con eso el trabajo queda terminado (sin cierre Contable)
+  // Listo para despacho: solo Comercial tras pago verificado
   { from: "liberado_produccion", to: "listo_despacho", role: "comercial", accion: "marcar_listo_despacho", requiresNote: false },
 ];
 
@@ -174,6 +178,7 @@ export function pedidoMontoEsSegunPeso(p: Pick<Pedido, "status" | "novedades_car
   if (p.novedades_carnicero) return true;
   return (
     p.status === "stock_verificado" ||
+    p.status === "pago_marcado" ||
     p.status === "pago_solicitado" ||
     p.status === "comprobante_recibido" ||
     p.status === "liberado_produccion" ||

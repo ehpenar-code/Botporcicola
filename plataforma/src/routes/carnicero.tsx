@@ -12,6 +12,7 @@ const STOCK: PedidoStatus[] = ["verificado_comercial"];
 /** Pedidos donde el carnicero ya dio «Hecho» (su parte terminó). */
 const HECHOS: PedidoStatus[] = [
   "stock_verificado",
+  "pago_marcado",
   "pago_solicitado",
   "comprobante_recibido",
   "liberado_produccion",

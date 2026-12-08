@@ -29,19 +29,19 @@ bun run dev   # http://localhost:8080
 
 ```text
 capturado
-  → Comercial: Pedido verificado          (⏱ arranca cronómetro)
-  → Carnicero: Disponible/… + Hecho
-       · OK → stock_verificado
-       · faltantes → en_correccion → Comercial ajusta → reenvía
-  → Comercial: Pago listo → liberado_produccion
-  → Comercial: Listo para despacho        (⏱ para; trabajo terminado)
+  → Comercial: Pedido verificado          (⏱ + aviso Carnicero)
+  → Carnicero: Disponible/… + Hecho       (aviso Comercial)
+  → Comercial: Pago listo → pago_marcado  (aviso Contable)
+  → Contable: Pago verificado → liberado_produccion (aviso Comercial)
+  → Comercial: Listo para despacho        (⏱ para; aviso a todos)
 ```
 
 | Paso | Rol | Botón principal |
 |------|-----|-----------------|
-| Datos del pedido | Comercial | Pedido verificado |
+| Datos | Comercial | Pedido verificado |
 | Stock | Carnicero | Hecho |
 | Cobro | Comercial | Pago listo |
+| Verificar pago | Contable | Pago verificado |
 | Fin | Comercial | Listo para despacho |
 
 Detalle completo (diagrama + desvíos): [README del monorepo](../README.md#flujo-de-compra-oficial).
