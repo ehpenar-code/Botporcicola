@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
+import { OpsNotifyOverlay } from "@/components/ops/ops-notify-overlay";
 import { useRealtimePedidos } from "@/hooks/use-realtime-pedidos";
 import { useOpsNotifications } from "@/hooks/use-ops-notifications";
 import type { Me } from "@/lib/queries";
@@ -8,5 +9,10 @@ import type { Me } from "@/lib/queries";
 export function RoleLayout({ me, children }: { me: Me; children: ReactNode }) {
   useRealtimePedidos();
   useOpsNotifications(me.role);
-  return <AppShell me={me}>{children}</AppShell>;
+  return (
+    <AppShell me={me}>
+      {children}
+      <OpsNotifyOverlay />
+    </AppShell>
+  );
 }

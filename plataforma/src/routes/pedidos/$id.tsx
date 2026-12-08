@@ -82,6 +82,8 @@ function PedidoDetailPage() {
       <DetailHeader pedido={pedido} />
       <div className="space-y-4 px-4 py-5 pb-28 md:px-8">
         <ProduccionPanel pedido={pedido} role={me.role} />
+        {/* Carnicero: notas arriba, junto al panel de stock / preferencia de peso */}
+        {me.role === "carnicero" && <NotasPanel pedido={pedido} role={me.role} />}
         <PanelErrorBoundary title="El panel de stock falló">
           <StockCheckPanel detail={detail} role={me.role} />
         </PanelErrorBoundary>
@@ -91,7 +93,7 @@ function PedidoDetailPage() {
           <div className="space-y-4 lg:col-span-2">
             <ClientePanel pedido={pedido} editable={editable} onEdit={() => setEditOpen(true)} />
             <LineasPanel detail={detail} role={me.role} />
-            <NotasPanel pedido={pedido} role={me.role} />
+            {me.role !== "carnicero" && <NotasPanel pedido={pedido} role={me.role} />}
           </div>
           <div className="space-y-4">
             {showMontos && (

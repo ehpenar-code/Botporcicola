@@ -1,4 +1,3 @@
-import { toast } from "sonner";
 import type { AppRole, PedidoStatus } from "@/lib/pedidos";
 
 export type OpsNotifyPayload = {
@@ -78,6 +77,30 @@ function showBrowser(title: string, body: string) {
 
 export type OpsAlert = { title: string; body: string };
 
+type OverlayListener = (alert: OpsAlert | null) => void;
+
+let overlayAlert: OpsAlert | null = null;
+const overlayListeners = new Set<OverlayListener>();
+
+export function subscribeOpsOverlay(listener: OverlayListener) {
+  overlayListeners.add(listener);
+  listener(overlayAlert);
+  return () => {
+    overlayListeners.delete(listener);
+  };
+}
+
+export function dismissOpsOverlay() {
+  if (!overlayAlert) return;
+  overlayAlert = null;
+  for (const l of overlayListeners) l(null);
+}
+
+function showOpsOverlay(alert: OpsAlert) {
+  overlayAlert = alert;
+  for (const l of overlayListeners) l(alert);
+}
+
 /** Decide si este rol debe enterarse del cambio de estado. */
 export function alertForRole(role: AppRole | null | undefined, change: OpsNotifyPayload): OpsAlert | null {
   if (!role) return null;
@@ -155,5 +178,5 @@ export async function notifyOps(role: AppRole | null | undefined, change: OpsNot
   }
   playChime();
   showBrowser(alert.title, alert.body);
-  toast.info(alert.title, { description: alert.body, duration: 8000 });
+  showOpsOverlay(alert);
 }

@@ -381,21 +381,35 @@ export function StockCheckPanel({ detail, role }: { detail: PedidoDetail; role: 
         si no alcanza lo pedido, o <strong>No hay</strong> si falta el producto. Si todo está OK, pasa a Contable; si
         hay faltantes, vuelve a Comercial.
       </p>
-      {pedido.preferencia_peso ? (
-        <div
-          className={cn(
-            "mb-4 rounded-md border px-3 py-2 text-sm",
-            pedido.preferencia_peso === "por_debajo"
-              ? "border-amber-500/40 bg-amber-500/10 text-amber-950"
-              : "border-sky-500/40 bg-sky-500/10 text-sky-950",
-          )}
-        >
-          <p className="font-semibold">
-            Preferencia del cliente: {PREFERENCIA_PESO_LABEL[pedido.preferencia_peso]}
+      <div className="mb-4 space-y-2">
+        {pedido.preferencia_peso ? (
+          <div
+            className={cn(
+              "rounded-md border px-3 py-2 text-sm",
+              pedido.preferencia_peso === "por_debajo"
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-950"
+                : "border-sky-500/40 bg-sky-500/10 text-sky-950",
+            )}
+          >
+            <p className="font-semibold">
+              Preferencia del cliente: {PREFERENCIA_PESO_LABEL[pedido.preferencia_peso]}
+            </p>
+            <p className="mt-0.5 text-sm opacity-90">{PREFERENCIA_PESO_HINT[pedido.preferencia_peso]}</p>
+          </div>
+        ) : null}
+        <div className="rounded-md border-2 border-violet-500/45 bg-violet-500/10 px-3 py-2.5 text-sm text-violet-950">
+          <p className="font-semibold">Notas y novedades (léelas antes de pesar)</p>
+          <p className="mt-1 whitespace-pre-line text-sm opacity-95">
+            {pedido.notas_comercial?.trim() ? pedido.notas_comercial.trim() : "Sin notas comerciales."}
           </p>
-          <p className="mt-0.5 text-sm opacity-90">{PREFERENCIA_PESO_HINT[pedido.preferencia_peso]}</p>
+          {pedido.novedades_carnicero?.trim() ? (
+            <p className="mt-2 border-t border-violet-500/25 pt-2 whitespace-pre-line text-sm opacity-95">
+              <span className="font-medium">Novedades previas: </span>
+              {pedido.novedades_carnicero.trim()}
+            </p>
+          ) : null}
         </div>
-      ) : null}
+      </div>
       {hayProblemas ? (
         <p className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-amber-950">
           Hay novedades: al confirmar, el pedido irá a <strong>Comercial → Por ajustar</strong>.
