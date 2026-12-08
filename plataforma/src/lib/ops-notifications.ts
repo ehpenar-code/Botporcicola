@@ -9,26 +9,48 @@ export type OpsNotifyPayload = {
   novedades?: string | null;
 };
 
+/** Audio de notificación (estático en plataforma/public/sounds — no va en Postgres). */
+const NOTIFY_SOUND_URL = "/sounds/notificacion.mp3";
+
+let notifyAudio: HTMLAudioElement | null = null;
+
+function getNotifyAudio() {
+  if (typeof window === "undefined") return null;
+  if (!notifyAudio) {
+    notifyAudio = new Audio(NOTIFY_SOUND_URL);
+    notifyAudio.preload = "auto";
+  }
+  return notifyAudio;
+}
+
+/** Desbloquea el audio tras el primer clic/tecla (políticas de autoplay del navegador). */
+export function unlockNotifySound() {
+  const audio = getNotifyAudio();
+  if (!audio) return;
+  const prev = audio.volume;
+  audio.volume = 0.001;
+  void audio
+    .play()
+    .then(() => {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.volume = prev || 1;
+    })
+    .catch(() => {
+      audio.volume = prev || 1;
+    });
+}
+
 function playChime() {
   try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = 880;
-    gain.gain.value = 0.0001;
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    const now = ctx.currentTime;
-    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-    osc.start(now);
-    osc.stop(now + 0.4);
-    void ctx.resume();
+    const audio = getNotifyAudio();
+    if (!audio) return;
+    audio.currentTime = 0;
+    void audio.play().catch(() => {
+      /* autoplay bloqueado hasta interacción del usuario */
+    });
   } catch {
-    /* ignore autoplay / unsupported */
+    /* ignore unsupported */
   }
 }
 

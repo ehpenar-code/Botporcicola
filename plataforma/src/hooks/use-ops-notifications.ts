@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { isDemoMode } from "@/lib/demo-mode";
-import { notifyOps } from "@/lib/ops-notifications";
+import { notifyOps, unlockNotifySound } from "@/lib/ops-notifications";
 import type { AppRole, Pedido, PedidoStatus } from "@/lib/pedidos";
 import { listDemoPedidos } from "@/lib/demo-store";
 
@@ -36,6 +36,13 @@ export function useOpsNotifications(role: AppRole | null) {
         }
       }
     })();
+    const unlock = () => unlockNotifySound();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
   }, []);
 
   useEffect(() => {
