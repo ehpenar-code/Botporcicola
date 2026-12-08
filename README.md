@@ -133,7 +133,7 @@ Puedes filtrar gráficas y rankings por **7 días / 14 días / 4 semanas / 3 mes
 | **Capturados hoy** | Pedidos creados hoy (bot o manual). |
 | **Por verificar** | Pedidos en `capturado` esperando a Comercial. |
 | **Esperando pago** | Pedidos en stock / cobro pendiente (`stock_verificado`, rutas legacy de pago, etc.). |
-| **En producción** | Ya hay **Pago listo** (`liberado_produccion`) y aún no **Listo para despacho**. |
+| **En producción** | Pago marcado o verificado (`pago_marcado` / `liberado_produccion`) y aún no **Listo para despacho**. |
 | **Archivados hoy** | Pedidos archivados en el día (si aplica). |
 | **Tiempo hasta verificar** *(antes “SLA verificación”)* | Promedio de tiempo entre **crear el pedido** y que Comercial pulse **Pedido verificado**. Mide qué tan rápido Comercial atiende la cola. |
 | **Tiempo de pago (legacy)** *(antes “SLA pago”)* | Promedio entre **solicitar pago** y **recibir comprobante** (ruta antigua WhatsApp/QR). Con el flujo actual de **Pago listo** suele quedar vacío. |
@@ -169,7 +169,7 @@ porcicola-Bot/
 | General | `/general` | KPIs, todos los pedidos, usuarios, config pago |
 | Comercial | `/comercial` | Verificar, ajustar, **Pago listo**, **Listo para despacho** |
 | Carnicero | `/carnicero` | Stock + peso → **Hecho** (ahí termina su parte) |
-| Contable | `/contable` | Consulta pagos / cronómetro; opcional **Pago listo** |
+| Contable | `/contable` | **Pago verificado** tras el cobro de Comercial |
 
 ### Modo demo
 
@@ -186,10 +186,11 @@ bun run dev   # http://localhost:8080
 
 Flujo de prueba sugerido:
 
-1. Comercial → Crear pedido demo → **Pedido verificado**
-2. Carnicero → Disponible / peso → **Hecho**
-3. Comercial → **Pago listo**
-4. Comercial → **Marcar listo para despacho** (trabajo terminado)
+1. Comercial → Crear pedido demo → **Pedido verificado** (suena Carnicero)
+2. Carnicero → Disponible / peso → **Hecho** (suena Comercial)
+3. Comercial → **Pago listo** (suena Contable)
+4. Contable → **Pago verificado** (suena Comercial)
+5. Comercial → **Marcar listo para despacho** (suena a todos)
 
 ### Enlace n8n → plataforma
 

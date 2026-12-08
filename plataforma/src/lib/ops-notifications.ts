@@ -70,11 +70,11 @@ export function alertForRole(role: AppRole | null | undefined, change: OpsNotify
     };
   }
 
-  // Comercial: Carnicero terminó stock OK
+  // Comercial: Carnicero cortó y empacó (stock OK)
   if ((role === "comercial" || role === "general") && toStatus === "stock_verificado" && fromStatus === "verificado_comercial") {
     return {
-      title: "Carnicero terminó el stock",
-      body: `${codigo}${quien}: stock OK. Ya puedes marcar «Pago listo».`,
+      title: "Carnicero cortó y empacó",
+      body: `${codigo}${quien}: stock OK, pedido cortado y empacado. Ya puedes marcar «Pago listo».`,
     };
   }
 
@@ -84,10 +84,10 @@ export function alertForRole(role: AppRole | null | undefined, change: OpsNotify
     toStatus === "en_correccion" &&
     fromStatus === "verificado_comercial"
   ) {
-    const detalle = novedades?.trim() ? ` ${novedades.trim()}` : "";
+    const detalle = novedades?.trim() ? ` Detalle: ${novedades.trim()}` : "";
     return {
-      title: "Carnicero reportó faltantes",
-      body: `${codigo}${quien}: el pedido volvió a corrección.${detalle}`,
+      title: "Carnicero mandó a corrección",
+      body: `${codigo}${quien}: reportó faltantes o novedades; el pedido volvió a Comercial.${detalle}`,
     };
   }
 
