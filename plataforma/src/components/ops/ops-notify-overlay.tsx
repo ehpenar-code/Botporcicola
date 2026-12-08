@@ -21,11 +21,7 @@ export function OpsNotifyOverlay() {
       aria-labelledby="ops-notify-title"
       aria-describedby="ops-notify-body"
       className="fixed inset-0 z-[200] flex cursor-pointer items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
-      onClick={dismissOpsOverlay}
-      onTouchEnd={(e) => {
-        e.preventDefault();
-        dismissOpsOverlay();
-      }}
+      onPointerDown={dismissOpsOverlay}
     >
       <div className="pointer-events-none w-full max-w-md rounded-2xl border-2 border-primary/40 bg-card px-6 py-7 text-center shadow-2xl">
         <div className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-primary/15 text-primary">
