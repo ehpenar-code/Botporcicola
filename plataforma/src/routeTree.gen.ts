@@ -16,8 +16,8 @@ import { Route as CuentaRouteImport } from './routes/cuenta'
 import { Route as GuiaRouteImport } from './routes/guia'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as UnauthorizedRouteImport } from './routes/unauthorized'
-import { Route as ContableIndexRouteImport } from './routes/contable/index'
-import { Route as ContableFacturasRouteImport } from './routes/contable/facturas'
+import { Route as ContableIndexRouteImport } from './routes/contable.index'
+import { Route as ContableFacturasRouteImport } from './routes/contable.facturas'
 import { Route as GeneralIndexRouteImport } from './routes/general/index'
 import { Route as GeneralEstadisticasRouteImport } from './routes/general/estadisticas'
 import { Route as GeneralPedidosRouteImport } from './routes/general/pedidos'
@@ -69,9 +69,9 @@ const ContableIndexRoute = ContableIndexRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContableFacturasRoute = ContableFacturasRouteImport.update({
-  id: '/facturas',
-  path: '/facturas',
-  getParentRoute: () => ContableRoute,
+  id: '/contable/facturas',
+  path: '/contable/facturas',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const GeneralIndexRoute = GeneralIndexRouteImport.update({
   id: '/general/',
@@ -251,6 +251,7 @@ export interface RootRouteChildren {
   GuiaRoute: typeof GuiaRoute
   LoginRoute: typeof LoginRoute
   UnauthorizedRoute: typeof UnauthorizedRoute
+  ContableFacturasRoute: typeof ContableFacturasRoute
   GeneralEstadisticasRoute: typeof GeneralEstadisticasRoute
   GeneralPedidosRoute: typeof GeneralPedidosRoute
   GeneralUsuariosRoute: typeof GeneralUsuariosRoute
@@ -322,10 +323,10 @@ declare module '@tanstack/react-router' {
     }
     '/contable/facturas': {
       id: '/contable/facturas'
-      path: '/facturas'
+      path: '/contable/facturas'
       fullPath: '/contable/facturas'
       preLoaderRoute: typeof ContableFacturasRouteImport
-      parentRoute: typeof ContableRoute
+      parentRoute: typeof rootRouteImport
     }
     '/general/': {
       id: '/general/'
@@ -412,6 +413,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuiaRoute: GuiaRoute,
   LoginRoute: LoginRoute,
   UnauthorizedRoute: UnauthorizedRoute,
+  ContableFacturasRoute: ContableFacturasRoute,
   GeneralEstadisticasRoute: GeneralEstadisticasRoute,
   GeneralPedidosRoute: GeneralPedidosRoute,
   GeneralUsuariosRoute: GeneralUsuariosRoute,
