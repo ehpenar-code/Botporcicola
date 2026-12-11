@@ -16,7 +16,7 @@ const POR_VERIFICAR_PAGO: PedidoStatus[] = ["pago_marcado"];
 const PAGADOS: PedidoStatus[] = ["liberado_produccion"];
 const PROCESADOS: PedidoStatus[] = ["listo_despacho", "notificado_cliente", "archivado"];
 
-export const Route = createFileRoute("/contable")({
+export const Route = createFileRoute("/contable/")({
   ssr: false,
   beforeLoad: async ({ context }) => {
     const me = await requireRole(context.queryClient, ["contable"]);

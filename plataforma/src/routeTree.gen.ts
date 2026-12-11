@@ -12,11 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CarniceroRouteImport } from './routes/carnicero'
 import { Route as ComercialRouteImport } from './routes/comercial'
-import { Route as ContableRouteImport } from './routes/contable'
 import { Route as CuentaRouteImport } from './routes/cuenta'
 import { Route as GuiaRouteImport } from './routes/guia'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as UnauthorizedRouteImport } from './routes/unauthorized'
+import { Route as ContableIndexRouteImport } from './routes/contable/index'
 import { Route as ContableFacturasRouteImport } from './routes/contable/facturas'
 import { Route as GeneralIndexRouteImport } from './routes/general/index'
 import { Route as GeneralEstadisticasRouteImport } from './routes/general/estadisticas'
@@ -43,11 +43,6 @@ const ComercialRoute = ComercialRouteImport.update({
   path: '/comercial',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ContableRoute = ContableRouteImport.update({
-  id: '/contable',
-  path: '/contable',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CuentaRoute = CuentaRouteImport.update({
   id: '/cuenta',
   path: '/cuenta',
@@ -66,6 +61,11 @@ const LoginRoute = LoginRouteImport.update({
 const UnauthorizedRoute = UnauthorizedRouteImport.update({
   id: '/unauthorized',
   path: '/unauthorized',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContableIndexRoute = ContableIndexRouteImport.update({
+  id: '/contable/',
+  path: '/contable/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContableFacturasRoute = ContableFacturasRouteImport.update({
@@ -123,7 +123,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/carnicero': typeof CarniceroRoute
   '/comercial': typeof ComercialRoute
-  '/contable': typeof ContableRouteWithChildren
   '/cuenta': typeof CuentaRoute
   '/guia': typeof GuiaRoute
   '/login': typeof LoginRoute
@@ -133,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/general/pedidos': typeof GeneralPedidosRoute
   '/general/usuarios': typeof GeneralUsuariosRoute
   '/pedidos/$id': typeof PedidosIdRoute
+  '/contable/': typeof ContableIndexRoute
   '/general/': typeof GeneralIndexRoute
   '/api/enlace/aviso-pago': typeof ApiEnlaceAvisoPagoRoute
   '/api/enlace/aviso-stock': typeof ApiEnlaceAvisoStockRoute
@@ -143,7 +143,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/carnicero': typeof CarniceroRoute
   '/comercial': typeof ComercialRoute
-  '/contable': typeof ContableRouteWithChildren
   '/cuenta': typeof CuentaRoute
   '/guia': typeof GuiaRoute
   '/login': typeof LoginRoute
@@ -153,6 +152,7 @@ export interface FileRoutesByTo {
   '/general/pedidos': typeof GeneralPedidosRoute
   '/general/usuarios': typeof GeneralUsuariosRoute
   '/pedidos/$id': typeof PedidosIdRoute
+  '/contable': typeof ContableIndexRoute
   '/general': typeof GeneralIndexRoute
   '/api/enlace/aviso-pago': typeof ApiEnlaceAvisoPagoRoute
   '/api/enlace/aviso-stock': typeof ApiEnlaceAvisoStockRoute
@@ -164,7 +164,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/carnicero': typeof CarniceroRoute
   '/comercial': typeof ComercialRoute
-  '/contable': typeof ContableRouteWithChildren
   '/cuenta': typeof CuentaRoute
   '/guia': typeof GuiaRoute
   '/login': typeof LoginRoute
@@ -174,6 +173,7 @@ export interface FileRoutesById {
   '/general/pedidos': typeof GeneralPedidosRoute
   '/general/usuarios': typeof GeneralUsuariosRoute
   '/pedidos/$id': typeof PedidosIdRoute
+  '/contable/': typeof ContableIndexRoute
   '/general/': typeof GeneralIndexRoute
   '/api/enlace/aviso-pago': typeof ApiEnlaceAvisoPagoRoute
   '/api/enlace/aviso-stock': typeof ApiEnlaceAvisoStockRoute
@@ -186,7 +186,6 @@ export interface FileRouteTypes {
     | '/'
     | '/carnicero'
     | '/comercial'
-    | '/contable'
     | '/cuenta'
     | '/guia'
     | '/login'
@@ -196,6 +195,7 @@ export interface FileRouteTypes {
     | '/general/pedidos'
     | '/general/usuarios'
     | '/pedidos/$id'
+    | '/contable/'
     | '/general/'
     | '/api/enlace/aviso-pago'
     | '/api/enlace/aviso-stock'
@@ -206,7 +206,6 @@ export interface FileRouteTypes {
     | '/'
     | '/carnicero'
     | '/comercial'
-    | '/contable'
     | '/cuenta'
     | '/guia'
     | '/login'
@@ -216,6 +215,7 @@ export interface FileRouteTypes {
     | '/general/pedidos'
     | '/general/usuarios'
     | '/pedidos/$id'
+    | '/contable'
     | '/general'
     | '/api/enlace/aviso-pago'
     | '/api/enlace/aviso-stock'
@@ -226,7 +226,6 @@ export interface FileRouteTypes {
     | '/'
     | '/carnicero'
     | '/comercial'
-    | '/contable'
     | '/cuenta'
     | '/guia'
     | '/login'
@@ -236,6 +235,7 @@ export interface FileRouteTypes {
     | '/general/pedidos'
     | '/general/usuarios'
     | '/pedidos/$id'
+    | '/contable/'
     | '/general/'
     | '/api/enlace/aviso-pago'
     | '/api/enlace/aviso-stock'
@@ -247,7 +247,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CarniceroRoute: typeof CarniceroRoute
   ComercialRoute: typeof ComercialRoute
-  ContableRoute: typeof ContableRouteWithChildren
   CuentaRoute: typeof CuentaRoute
   GuiaRoute: typeof GuiaRoute
   LoginRoute: typeof LoginRoute
@@ -256,6 +255,7 @@ export interface RootRouteChildren {
   GeneralPedidosRoute: typeof GeneralPedidosRoute
   GeneralUsuariosRoute: typeof GeneralUsuariosRoute
   PedidosIdRoute: typeof PedidosIdRoute
+  ContableIndexRoute: typeof ContableIndexRoute
   GeneralIndexRoute: typeof GeneralIndexRoute
   ApiEnlaceAvisoPagoRoute: typeof ApiEnlaceAvisoPagoRoute
   ApiEnlaceAvisoStockRoute: typeof ApiEnlaceAvisoStockRoute
@@ -285,13 +285,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComercialRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/contable': {
-      id: '/contable'
-      path: '/contable'
-      fullPath: '/contable'
-      preLoaderRoute: typeof ContableRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/cuenta': {
       id: '/cuenta'
       path: '/cuenta'
@@ -318,6 +311,13 @@ declare module '@tanstack/react-router' {
       path: '/unauthorized'
       fullPath: '/unauthorized'
       preLoaderRoute: typeof UnauthorizedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contable/': {
+      id: '/contable/'
+      path: '/contable'
+      fullPath: '/contable/'
+      preLoaderRoute: typeof ContableIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contable/facturas': {
@@ -393,18 +393,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface ContableRouteChildren {
-  ContableFacturasRoute: typeof ContableFacturasRoute
-}
-
-const ContableRouteChildren: ContableRouteChildren = {
-  ContableFacturasRoute: ContableFacturasRoute,
-}
-
-const ContableRouteWithChildren = ContableRoute._addFileChildren(
-  ContableRouteChildren,
-)
-
 interface ApiEnlacePedidosRouteChildren {
   ApiEnlacePedidosIdRoute: typeof ApiEnlacePedidosIdRoute
 }
@@ -420,7 +408,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CarniceroRoute: CarniceroRoute,
   ComercialRoute: ComercialRoute,
-  ContableRoute: ContableRouteWithChildren,
   CuentaRoute: CuentaRoute,
   GuiaRoute: GuiaRoute,
   LoginRoute: LoginRoute,
@@ -429,6 +416,7 @@ const rootRouteChildren: RootRouteChildren = {
   GeneralPedidosRoute: GeneralPedidosRoute,
   GeneralUsuariosRoute: GeneralUsuariosRoute,
   PedidosIdRoute: PedidosIdRoute,
+  ContableIndexRoute: ContableIndexRoute,
   GeneralIndexRoute: GeneralIndexRoute,
   ApiEnlaceAvisoPagoRoute: ApiEnlaceAvisoPagoRoute,
   ApiEnlaceAvisoStockRoute: ApiEnlaceAvisoStockRoute,
