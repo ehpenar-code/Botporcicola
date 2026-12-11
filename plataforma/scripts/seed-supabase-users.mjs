@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Crea 4 usuarios de rol + filas en user_roles (requiere schema ya aplicado).
+ * Crea o actualiza los 4 usuarios de rol + filas en user_roles.
  *
  * Lee .env: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY
  *
- * Password por defecto: Porcicola123!
+ * Password por defecto: 123456 (override con SEED_PASSWORD=…)
+ * Para 1234: baja el mínimo en Supabase Auth a 4 y usa SEED_PASSWORD=1234.
  */
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -28,7 +29,7 @@ loadEnv();
 
 const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const password = process.env.SEED_PASSWORD || "Porcicola123!";
+const password = process.env.SEED_PASSWORD || "123456";
 
 if (!url || !key) {
   console.error("Faltan SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
@@ -46,32 +47,58 @@ const users = [
   { email: "carnicero@porcicola.local", full_name: "Carnicero", role: "carnicero" },
 ];
 
+async function findUserIdByEmail(email) {
+  const listed = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+  return listed.data?.users?.find((x) => x.email === email)?.id ?? null;
+}
+
 for (const u of users) {
+  let userId = null;
   const { data, error } = await admin.auth.admin.createUser({
     email: u.email,
     password,
     email_confirm: true,
     user_metadata: { full_name: u.full_name },
   });
-  if (error && !/already|registered|exists/i.test(error.message)) {
+
+  if (error && /already|registered|exists/i.test(error.message)) {
+    userId = await findUserIdByEmail(u.email);
+    if (userId) {
+      const upd = await admin.auth.admin.updateUserById(userId, {
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: u.full_name },
+      });
+      if (upd.error) {
+        console.error("update password", u.email, upd.error.message);
+        continue;
+      }
+      console.log("UPDATED password", u.role, u.email);
+    }
+  } else if (error) {
     console.error(u.email, error.message);
     continue;
+  } else {
+    userId = data?.user?.id ?? null;
+    console.log("CREATED", u.role, u.email);
   }
-  let userId = data?.user?.id;
-  if (!userId) {
-    const listed = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
-    userId = listed.data?.users?.find((x) => x.email === u.email)?.id;
-  }
+
+  if (!userId) userId = data?.user?.id ?? (await findUserIdByEmail(u.email));
   if (!userId) {
     console.error("No se pudo resolver id de", u.email);
     continue;
   }
+
+  await admin.from("profiles").upsert({ id: userId, full_name: u.full_name, email: u.email, active: true });
   const { error: roleErr } = await admin.from("user_roles").upsert(
     { user_id: userId, role: u.role },
     { onConflict: "user_id" },
   );
   if (roleErr) console.error("rol", u.email, roleErr.message);
-  else console.log("OK", u.role, u.email);
+  else if (!error || /already|registered|exists/i.test(error.message)) {
+    /* already logged */
+  }
 }
 
 console.log("\nPassword:", password);
+console.log("Recuerda: CREDENCIALES.local.md (no va a git)");

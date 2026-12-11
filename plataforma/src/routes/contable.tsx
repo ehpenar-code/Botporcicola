@@ -17,6 +17,7 @@ const PAGADOS: PedidoStatus[] = ["liberado_produccion"];
 const PROCESADOS: PedidoStatus[] = ["listo_despacho", "notificado_cliente", "archivado"];
 
 export const Route = createFileRoute("/contable")({
+  ssr: false,
   beforeLoad: async ({ context }) => {
     const me = await requireRole(context.queryClient, ["contable"]);
     return { me };

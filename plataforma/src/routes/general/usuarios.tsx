@@ -18,6 +18,7 @@ import { ROLE_LABEL, errorMessage, type AppRole } from "@/lib/pedidos";
 import { configPagoQueryOptions, requireRole, usersQueryOptions } from "@/lib/queries";
 
 export const Route = createFileRoute("/general/usuarios")({
+  ssr: false,
   beforeLoad: async ({ context }) => {
     const me = await requireRole(context.queryClient, ["general"]);
     return { me };
@@ -35,7 +36,7 @@ function UsuariosPage() {
   const configQ = useQuery(configPagoQueryOptions);
 
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("Porcicola123!");
+  const [password, setPassword] = useState("123456");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<AppRole>("comercial");
   const [instrucciones, setInstrucciones] = useState("");
@@ -161,7 +162,7 @@ function UsuariosPage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="pw">Contraseña</Label>
-              <Input id="pw" type="text" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Input id="pw" type="text" required minLength={4} value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label>Rol</Label>

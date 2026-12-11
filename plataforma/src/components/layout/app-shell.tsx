@@ -6,6 +6,8 @@ import {
   BookOpen,
   Calculator,
   ClipboardCheck,
+  FileSpreadsheet,
+  KeyRound,
   LayoutDashboard,
   ListOrdered,
   LogOut,
@@ -26,6 +28,7 @@ type NavGroup = { title?: string; items: NavItem[] };
 
 function navFor(role: AppRole): NavGroup[] {
   const guia: NavItem = { to: "/guia", label: "Guía rápida", icon: <BookOpen /> };
+  const cuenta: NavItem = { to: "/cuenta", label: "Mi cuenta", icon: <KeyRound /> };
   switch (role) {
     case "general":
       return [
@@ -46,14 +49,23 @@ function navFor(role: AppRole): NavGroup[] {
             { to: "/carnicero", label: "Carnicero", icon: <Beef /> },
           ],
         },
-        { items: [guia] },
+        { items: [cuenta, guia] },
       ];
     case "comercial":
-      return [{ items: [{ to: "/comercial", label: "Mis colas", icon: <ClipboardCheck /> }, guia] }];
+      return [{ items: [{ to: "/comercial", label: "Mis colas", icon: <ClipboardCheck /> }, cuenta, guia] }];
     case "contable":
-      return [{ items: [{ to: "/contable", label: "Mis colas", icon: <Calculator /> }, guia] }];
+      return [
+        {
+          items: [
+            { to: "/contable", label: "Mis colas", icon: <Calculator />, exact: true },
+            { to: "/contable/facturas", label: "Facturas", icon: <FileSpreadsheet /> },
+            cuenta,
+            guia,
+          ],
+        },
+      ];
     case "carnicero":
-      return [{ items: [{ to: "/carnicero", label: "Mis colas", icon: <Beef /> }, guia] }];
+      return [{ items: [{ to: "/carnicero", label: "Mis colas", icon: <Beef /> }, cuenta, guia] }];
   }
 }
 

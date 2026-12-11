@@ -24,6 +24,7 @@ import { canSeeMoney, ROLE_HOME } from "@/lib/pedidos";
 import { pedidoQueryOptions, requireRole } from "@/lib/queries";
 
 export const Route = createFileRoute("/pedidos/$id")({
+  ssr: false,
   beforeLoad: async ({ context }) => {
     const me = await requireRole(context.queryClient, ["general", "comercial", "contable", "carnicero"]);
     return { me };

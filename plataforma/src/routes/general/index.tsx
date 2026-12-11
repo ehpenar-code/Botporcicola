@@ -22,6 +22,7 @@ import {
 } from "@/lib/stats";
 
 export const Route = createFileRoute("/general/")({
+  ssr: false,
   beforeLoad: async ({ context }) => {
     const me = await requireRole(context.queryClient, ["general"]);
     return { me };

@@ -10,8 +10,12 @@ Ref: `xfgjlhrsacjqhalfcuam` · URL: `https://xfgjlhrsacjqhalfcuam.supabase.co`
    - Archivo: `supabase/migrations/20261202120000_porcicola_ops.sql`
    - O: `SUPABASE_ACCESS_TOKEN=sbp_… node scripts/apply-supabase-schema.mjs`
    - O: `DATABASE_URL='postgresql://…' node scripts/apply-supabase-schema.mjs`
-2. Crea usuarios de rol: `node scripts/seed-supabase-users.mjs` (password `Porcicola123!`)
+2. Crea/actualiza usuarios: `SEED_PASSWORD=123456 node scripts/seed-supabase-users.mjs`
+   - Credenciales locales (no git): `CREDENCIALES.local.md`
+   - Para `1234`: en Supabase Auth baja el mínimo a 4 y re-seedea con `SEED_PASSWORD=1234`
 3. En `.env` / Netlify: `VITE_DEMO_MODE=false` + URL/keys (ver `.env.example`).
+4. Login: elige rol → escribe correo y contraseña. Cambio de clave en **Mi cuenta**.
+5. Contable → **Facturas** (export JSON/CSV/Excel). Admin → **Estadísticas** ampliadas.
 
 ## Modo demo (opcional)
 

@@ -24,3 +24,7 @@ plataforma/*.local
 plataforma/.env
 plataforma/.env.*
 !plataforma/.env.example
+# Credenciales locales (nunca subir)
+CREDENCIALES.local.md
+plataforma/CREDENCIALES.local.md
+**/CREDENCIALES.local.md

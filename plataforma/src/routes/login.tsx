@@ -8,23 +8,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isDemoMode } from "@/lib/demo-mode";
-import { DEMO_ACCOUNTS, loginDemoRole } from "@/lib/demo-store";
+import { loginDemoRole } from "@/lib/demo-store";
 import { ROLE_HOME, ROLE_LABEL, errorMessage, type AppRole } from "@/lib/pedidos";
 import { meQueryOptions } from "@/lib/queries";
 
-/** Cuentas reales en Supabase (seed). */
-const ROLE_CREDENTIALS: Record<AppRole, { email: string; password: string; fullName: string }> = {
-  general: { email: "admin@porcicola.local", password: "Porcicola123!", fullName: "Admin General" },
-  comercial: { email: "comercial@porcicola.local", password: "Porcicola123!", fullName: "Comercial" },
-  contable: { email: "contable@porcicola.local", password: "Porcicola123!", fullName: "Contable" },
-  carnicero: { email: "carnicero@porcicola.local", password: "Porcicola123!", fullName: "Carnicero" },
+/** Correos sugeridos al elegir rol (la contraseña se escribe a mano). */
+const ROLE_EMAIL: Record<AppRole, { email: string; fullName: string }> = {
+  general: { email: "admin@porcicola.local", fullName: "Admin General" },
+  comercial: { email: "comercial@porcicola.local", fullName: "Comercial" },
+  contable: { email: "contable@porcicola.local", fullName: "Contable" },
+  carnicero: { email: "carnicero@porcicola.local", fullName: "Carnicero" },
 };
 
 const ROLES: AppRole[] = ["general", "comercial", "contable", "carnicero"];
 
 export const Route = createFileRoute("/login")({
+  ssr: false,
   beforeLoad: async ({ context }) => {
-    const me = await context.queryClient.ensureQueryData(meQueryOptions);
+    if (typeof window === "undefined") return;
+    const me = await context.queryClient.fetchQuery({ ...meQueryOptions, staleTime: 0 });
     if (me?.role && me.active) {
       throw redirect({ to: ROLE_HOME[me.role] });
     }
@@ -45,50 +47,31 @@ function LoginPage() {
 
   const roleHint = useMemo(() => {
     if (!selectedRole) return null;
-    return ROLE_CREDENTIALS[selectedRole];
+    return ROLE_EMAIL[selectedRole];
   }, [selectedRole]);
 
   function pickRole(role: AppRole) {
     setSelectedRole(role);
-    if (demo) {
-      void enterDemo(role);
-      return;
-    }
-    const creds = ROLE_CREDENTIALS[role];
-    setEmail(creds.email);
-    setPassword(creds.password);
+    setEmail(ROLE_EMAIL[role].email);
+    setPassword("");
     setStep("credentials");
-  }
-
-  async function enterDemo(role: AppRole) {
-    setLoading(true);
-    try {
-      loginDemoRole(role);
-      queryClient.removeQueries({ queryKey: ["me"] });
-      const me = await queryClient.fetchQuery(meQueryOptions);
-      toast.success(`Modo demo · ${ROLE_LABEL[role]}`);
-      await navigate({ to: ROLE_HOME[me!.role!], replace: true });
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setLoading(false);
-    }
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (demo) {
-      toast.message("Usa los botones de rol (modo demo activo).");
-      return;
-    }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (error) throw error;
+      if (demo) {
+        if (!selectedRole) throw new Error("Elige un rol");
+        loginDemoRole(selectedRole);
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw error;
+      }
       queryClient.removeQueries({ queryKey: ["me"] });
-      const me = await queryClient.fetchQuery(meQueryOptions);
+      const me = await queryClient.fetchQuery({ ...meQueryOptions, staleTime: 0 });
       if (!me?.role || !me.active) {
-        await supabase.auth.signOut();
+        if (!demo) await supabase.auth.signOut();
         throw new Error("Tu cuenta no tiene un rol activo.");
       }
       if (selectedRole && me.role !== selectedRole) {
@@ -113,26 +96,24 @@ function LoginPage() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">Porcicola Ops</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {demo ? "Modo demo local (sin Supabase Auth)" : "Elige el rol y luego inicia sesión"}
+            {demo
+              ? "Modo demo: elige rol y confirma con cualquier contraseña"
+              : "Elige el área y luego escribe correo y contraseña"}
           </p>
         </div>
 
-        {step === "role" || demo ? (
+        {step === "role" ? (
           <div className="space-y-3 rounded-md border bg-card p-6 shadow-card">
-            <p className="text-sm text-muted-foreground">
-              {demo
-                ? "Entra con un rol para recorrer las vistas. Los datos son de prueba en este navegador."
-                : "Primero elige el área con la que vas a trabajar."}
-            </p>
+            <p className="text-sm text-muted-foreground">Primero elige a qué vista quieres entrar.</p>
             <div className="grid gap-2">
-              {(demo ? DEMO_ACCOUNTS.map((a) => a.role) : ROLES).map((role) => (
+              {ROLES.map((role) => (
                 <Button
                   key={role}
                   variant={role === "general" ? "default" : "outline"}
                   disabled={loading}
                   onClick={() => pickRole(role)}
                 >
-                  {demo ? `Entrar como ${ROLE_LABEL[role]}` : ROLE_LABEL[role]}
+                  {ROLE_LABEL[role]}
                 </Button>
               ))}
             </div>
@@ -148,15 +129,14 @@ function LoginPage() {
                 onClick={() => {
                   setStep("role");
                   setSelectedRole(null);
+                  setPassword("");
                 }}
               >
                 <ArrowLeft className="size-4" />
               </Button>
               <div>
                 <p className="text-sm font-medium">{selectedRole ? ROLE_LABEL[selectedRole] : "Iniciar sesión"}</p>
-                {roleHint ? (
-                  <p className="text-xs text-muted-foreground">{roleHint.fullName}</p>
-                ) : null}
+                {roleHint ? <p className="text-xs text-muted-foreground">{roleHint.fullName}</p> : null}
               </div>
             </div>
             <div className="space-y-2">
@@ -176,9 +156,11 @@ function LoginPage() {
                 id="password"
                 type="password"
                 required
+                minLength={4}
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder="Escribe tu contraseña"
               />
             </div>
             <Button type="submit" className="w-full" disabled={loading}>

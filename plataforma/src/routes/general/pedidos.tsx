@@ -7,6 +7,7 @@ import { CrearPedidoDemoButton } from "@/components/pedido/crear-pedido";
 import { pedidosQueryOptions, requireRole } from "@/lib/queries";
 
 export const Route = createFileRoute("/general/pedidos")({
+  ssr: false,
   beforeLoad: async ({ context }) => {
     const me = await requireRole(context.queryClient, ["general"]);
     return { me };

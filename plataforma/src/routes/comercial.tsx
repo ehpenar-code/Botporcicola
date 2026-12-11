@@ -27,6 +27,7 @@ const EN_CIERRE: PedidoStatus[] = ["pago_solicitado", "comprobante_recibido"];
 const HISTORICO: PedidoStatus[] = ["listo_despacho", "notificado_cliente", "archivado", "rechazado", "cancelado"];
 
 export const Route = createFileRoute("/comercial")({
+  ssr: false,
   beforeLoad: async ({ context }) => {
     const me = await requireRole(context.queryClient, ["comercial"]);
     return { me };

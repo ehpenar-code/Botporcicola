@@ -1,11 +1,10 @@
-/** Local preview without Supabase Auth. Set VITE_DEMO_MODE=false to use real Auth. */
+/** Auth real por defecto. Solo demo local si VITE_DEMO_MODE=true. */
 export function isDemoMode() {
   const v =
     (typeof import.meta !== "undefined" && import.meta.env?.VITE_DEMO_MODE) ||
     (typeof process !== "undefined" ? process.env.VITE_DEMO_MODE : undefined);
-  if (v === "false" || v === "0") return false;
-  // Default ON while we preview UI; flip off when linking real Supabase Auth.
-  return true;
+  if (v === "true" || v === "1") return true;
+  return false;
 }
 
 /**

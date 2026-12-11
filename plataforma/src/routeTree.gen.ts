@@ -13,9 +13,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CarniceroRouteImport } from './routes/carnicero'
 import { Route as ComercialRouteImport } from './routes/comercial'
 import { Route as ContableRouteImport } from './routes/contable'
+import { Route as CuentaRouteImport } from './routes/cuenta'
 import { Route as GuiaRouteImport } from './routes/guia'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as UnauthorizedRouteImport } from './routes/unauthorized'
+import { Route as ContableFacturasRouteImport } from './routes/contable/facturas'
 import { Route as GeneralIndexRouteImport } from './routes/general/index'
 import { Route as GeneralEstadisticasRouteImport } from './routes/general/estadisticas'
 import { Route as GeneralPedidosRouteImport } from './routes/general/pedidos'
@@ -46,6 +48,11 @@ const ContableRoute = ContableRouteImport.update({
   path: '/contable',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CuentaRoute = CuentaRouteImport.update({
+  id: '/cuenta',
+  path: '/cuenta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GuiaRoute = GuiaRouteImport.update({
   id: '/guia',
   path: '/guia',
@@ -60,6 +67,11 @@ const UnauthorizedRoute = UnauthorizedRouteImport.update({
   id: '/unauthorized',
   path: '/unauthorized',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ContableFacturasRoute = ContableFacturasRouteImport.update({
+  id: '/facturas',
+  path: '/facturas',
+  getParentRoute: () => ContableRoute,
 } as any)
 const GeneralIndexRoute = GeneralIndexRouteImport.update({
   id: '/general/',
@@ -111,10 +123,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/carnicero': typeof CarniceroRoute
   '/comercial': typeof ComercialRoute
-  '/contable': typeof ContableRoute
+  '/contable': typeof ContableRouteWithChildren
+  '/cuenta': typeof CuentaRoute
   '/guia': typeof GuiaRoute
   '/login': typeof LoginRoute
   '/unauthorized': typeof UnauthorizedRoute
+  '/contable/facturas': typeof ContableFacturasRoute
   '/general/estadisticas': typeof GeneralEstadisticasRoute
   '/general/pedidos': typeof GeneralPedidosRoute
   '/general/usuarios': typeof GeneralUsuariosRoute
@@ -129,10 +143,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/carnicero': typeof CarniceroRoute
   '/comercial': typeof ComercialRoute
-  '/contable': typeof ContableRoute
+  '/contable': typeof ContableRouteWithChildren
+  '/cuenta': typeof CuentaRoute
   '/guia': typeof GuiaRoute
   '/login': typeof LoginRoute
   '/unauthorized': typeof UnauthorizedRoute
+  '/contable/facturas': typeof ContableFacturasRoute
   '/general/estadisticas': typeof GeneralEstadisticasRoute
   '/general/pedidos': typeof GeneralPedidosRoute
   '/general/usuarios': typeof GeneralUsuariosRoute
@@ -148,10 +164,12 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/carnicero': typeof CarniceroRoute
   '/comercial': typeof ComercialRoute
-  '/contable': typeof ContableRoute
+  '/contable': typeof ContableRouteWithChildren
+  '/cuenta': typeof CuentaRoute
   '/guia': typeof GuiaRoute
   '/login': typeof LoginRoute
   '/unauthorized': typeof UnauthorizedRoute
+  '/contable/facturas': typeof ContableFacturasRoute
   '/general/estadisticas': typeof GeneralEstadisticasRoute
   '/general/pedidos': typeof GeneralPedidosRoute
   '/general/usuarios': typeof GeneralUsuariosRoute
@@ -169,9 +187,11 @@ export interface FileRouteTypes {
     | '/carnicero'
     | '/comercial'
     | '/contable'
+    | '/cuenta'
     | '/guia'
     | '/login'
     | '/unauthorized'
+    | '/contable/facturas'
     | '/general/estadisticas'
     | '/general/pedidos'
     | '/general/usuarios'
@@ -187,9 +207,11 @@ export interface FileRouteTypes {
     | '/carnicero'
     | '/comercial'
     | '/contable'
+    | '/cuenta'
     | '/guia'
     | '/login'
     | '/unauthorized'
+    | '/contable/facturas'
     | '/general/estadisticas'
     | '/general/pedidos'
     | '/general/usuarios'
@@ -205,9 +227,11 @@ export interface FileRouteTypes {
     | '/carnicero'
     | '/comercial'
     | '/contable'
+    | '/cuenta'
     | '/guia'
     | '/login'
     | '/unauthorized'
+    | '/contable/facturas'
     | '/general/estadisticas'
     | '/general/pedidos'
     | '/general/usuarios'
@@ -223,7 +247,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CarniceroRoute: typeof CarniceroRoute
   ComercialRoute: typeof ComercialRoute
-  ContableRoute: typeof ContableRoute
+  ContableRoute: typeof ContableRouteWithChildren
+  CuentaRoute: typeof CuentaRoute
   GuiaRoute: typeof GuiaRoute
   LoginRoute: typeof LoginRoute
   UnauthorizedRoute: typeof UnauthorizedRoute
@@ -267,6 +292,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContableRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cuenta': {
+      id: '/cuenta'
+      path: '/cuenta'
+      fullPath: '/cuenta'
+      preLoaderRoute: typeof CuentaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/guia': {
       id: '/guia'
       path: '/guia'
@@ -287,6 +319,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/unauthorized'
       preLoaderRoute: typeof UnauthorizedRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/contable/facturas': {
+      id: '/contable/facturas'
+      path: '/facturas'
+      fullPath: '/contable/facturas'
+      preLoaderRoute: typeof ContableFacturasRouteImport
+      parentRoute: typeof ContableRoute
     }
     '/general/': {
       id: '/general/'
@@ -354,6 +393,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface ContableRouteChildren {
+  ContableFacturasRoute: typeof ContableFacturasRoute
+}
+
+const ContableRouteChildren: ContableRouteChildren = {
+  ContableFacturasRoute: ContableFacturasRoute,
+}
+
+const ContableRouteWithChildren = ContableRoute._addFileChildren(
+  ContableRouteChildren,
+)
+
 interface ApiEnlacePedidosRouteChildren {
   ApiEnlacePedidosIdRoute: typeof ApiEnlacePedidosIdRoute
 }
@@ -369,7 +420,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CarniceroRoute: CarniceroRoute,
   ComercialRoute: ComercialRoute,
-  ContableRoute: ContableRoute,
+  ContableRoute: ContableRouteWithChildren,
+  CuentaRoute: CuentaRoute,
   GuiaRoute: GuiaRoute,
   LoginRoute: LoginRoute,
   UnauthorizedRoute: UnauthorizedRoute,

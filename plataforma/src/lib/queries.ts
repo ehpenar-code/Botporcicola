@@ -76,8 +76,10 @@ export type Me = {
 
 export const meQueryOptions = queryOptions({
   queryKey: ["me"],
-  staleTime: 60_000,
+  staleTime: 30_000,
   queryFn: async (): Promise<Me | null> => {
+    // Sesión vive en localStorage del navegador: en SSR no hay usuario.
+    if (typeof window === "undefined") return null;
     if (isDemoMode()) {
       const auth = getDemoAuth();
       return auth ? demoMeFromAuth(auth) : null;
@@ -101,7 +103,17 @@ export const meQueryOptions = queryOptions({
 
 /** Route guard: only the listed roles (general always allowed) may enter. */
 export async function requireRole(queryClient: QueryClient, allowed: AppRole[]) {
-  const me = await queryClient.ensureQueryData(meQueryOptions);
+  // Evita redirect a /login en SSR (perdería la sesión al refrescar).
+  if (typeof window === "undefined") {
+    return {
+      userId: "ssr",
+      email: "",
+      fullName: "",
+      role: (allowed[0] ?? "general") as AppRole,
+      active: true,
+    };
+  }
+  const me = await queryClient.fetchQuery({ ...meQueryOptions, staleTime: 0 });
   if (!me) throw redirect({ to: "/login" });
   if (!me.role || !me.active) throw redirect({ to: "/unauthorized" });
   if (me.role !== "general" && !allowed.includes(me.role)) throw redirect({ to: "/unauthorized" });
@@ -165,6 +177,45 @@ export const comprobantesStatsQueryOptions = queryOptions({
     const { data, error } = await supabase.from("pedido_comprobantes").select("resultado, recibido_at").limit(5000);
     if (error) throw error;
     return data ?? [];
+  },
+});
+
+export type LineaStatsRow = {
+  pedido_id: string;
+  nombre: string;
+  unidad: string;
+  cantidad: number;
+  cantidad_real: number | null;
+};
+
+/** Líneas para gráficas de kg por corte (Admin). */
+export const lineasStatsQueryOptions = queryOptions({
+  queryKey: ["pedido-lineas", "stats"],
+  staleTime: 60_000,
+  queryFn: async (): Promise<LineaStatsRow[]> => {
+    if (isDemoMode()) {
+      const { listDemoPedidos, getDemoPedidoDetail } = await import("@/lib/demo-store");
+      const rows: LineaStatsRow[] = [];
+      for (const p of listDemoPedidos("all")) {
+        const d = getDemoPedidoDetail(p.id);
+        for (const l of d?.lineas ?? []) {
+          rows.push({
+            pedido_id: p.id,
+            nombre: l.nombre,
+            unidad: l.unidad,
+            cantidad: l.cantidad,
+            cantidad_real: l.cantidad_real,
+          });
+        }
+      }
+      return rows;
+    }
+    const { data, error } = await supabase
+      .from("pedido_lineas")
+      .select("pedido_id, nombre, unidad, cantidad, cantidad_real")
+      .limit(20000);
+    if (error) throw error;
+    return (data ?? []) as LineaStatsRow[];
   },
 });
 

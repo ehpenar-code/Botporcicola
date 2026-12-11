@@ -176,15 +176,23 @@ export type ClienteRanking = {
   totalPagado: number;
 };
 
+export type ClienteActividad = ClienteRanking & {
+  ultimaCompraAt: string | null;
+  msDesdeUltima: number | null;
+};
+
 export type RankingOperativo = {
   clienteMasPagado: ClienteRanking | null;
+  clienteMenosPagado: ClienteRanking | null;
   clienteMasCompras: ClienteRanking | null;
+  clienteMenosCompras: ClienteRanking | null;
   pedidoMasRapido: { codigo: string; cliente: string; duracionMs: number } | null;
+  clientes: ClienteActividad[];
 };
 
 /** Rankings sobre pedidos del conjunto (idealmente ya filtrados por periodo). */
-export function computeRankings(pedidos: Pedido[]): RankingOperativo {
-  const byClient = new Map<string, ClienteRanking>();
+export function computeRankings(pedidos: Pedido[], now: Date = new Date()): RankingOperativo {
+  const byClient = new Map<string, ClienteActividad>();
   for (const p of pedidos) {
     const key = clienteKey(p);
     const cur = byClient.get(key) ?? {
@@ -192,14 +200,25 @@ export function computeRankings(pedidos: Pedido[]): RankingOperativo {
       nombre: p.cliente_nombre?.trim() || "Sin nombre",
       compras: 0,
       totalPagado: 0,
+      ultimaCompraAt: null,
+      msDesdeUltima: null,
     };
     cur.compras += 1;
     if (p.monto_pagado != null && p.monto_pagado > 0) cur.totalPagado += p.monto_pagado;
+    if (!cur.ultimaCompraAt || new Date(p.created_at) > new Date(cur.ultimaCompraAt)) {
+      cur.ultimaCompraAt = p.created_at;
+    }
     byClient.set(key, cur);
   }
-  const clients = [...byClient.values()];
-  const clienteMasPagado = clients.slice().sort((a, b) => b.totalPagado - a.totalPagado)[0] ?? null;
+  const clients = [...byClient.values()].map((c) => ({
+    ...c,
+    msDesdeUltima: c.ultimaCompraAt ? now.getTime() - new Date(c.ultimaCompraAt).getTime() : null,
+  }));
+  const withPay = clients.filter((c) => c.totalPagado > 0);
+  const clienteMasPagado = withPay.slice().sort((a, b) => b.totalPagado - a.totalPagado)[0] ?? null;
+  const clienteMenosPagado = withPay.slice().sort((a, b) => a.totalPagado - b.totalPagado)[0] ?? null;
   const clienteMasCompras = clients.slice().sort((a, b) => b.compras - a.compras || b.totalPagado - a.totalPagado)[0] ?? null;
+  const clienteMenosCompras = clients.slice().sort((a, b) => a.compras - b.compras || a.totalPagado - b.totalPagado)[0] ?? null;
 
   let pedidoMasRapido: RankingOperativo["pedidoMasRapido"] = null;
   for (const p of pedidos) {
@@ -215,9 +234,12 @@ export function computeRankings(pedidos: Pedido[]): RankingOperativo {
   }
 
   return {
-    clienteMasPagado: clienteMasPagado?.totalPagado ? clienteMasPagado : null,
+    clienteMasPagado,
+    clienteMenosPagado,
     clienteMasCompras,
+    clienteMenosCompras,
     pedidoMasRapido,
+    clientes: clients.slice().sort((a, b) => (b.msDesdeUltima ?? 0) - (a.msDesdeUltima ?? 0)),
   };
 }
 
@@ -230,3 +252,42 @@ export function formatRankingCompras(c: ClienteRanking | null) {
   if (!c) return { title: "—", hint: "Sin pedidos en el periodo" };
   return { title: c.nombre, hint: `${c.compras} compra(s)${c.totalPagado > 0 ? ` · ${formatCOP(c.totalPagado)}` : ""}` };
 }
+
+export type CorteKg = { nombre: string; kg: number };
+
+/** Kilos vendidos por nombre de producto (usa cantidad_real si existe). */
+export function kilosPorCorte(
+  lineas: { pedido_id: string; nombre: string; unidad: string; cantidad: number; cantidad_real: number | null }[],
+  pedidoIds: Set<string> | null,
+): CorteKg[] {
+  const map = new Map<string, number>();
+  for (const l of lineas) {
+    if (pedidoIds && !pedidoIds.has(l.pedido_id)) continue;
+    if (String(l.unidad).toUpperCase() !== "KG") continue;
+    const qty = l.cantidad_real != null && l.cantidad_real >= 0 ? l.cantidad_real : l.cantidad;
+    if (!(qty > 0)) continue;
+    const name = l.nombre?.trim() || "Sin nombre";
+    map.set(name, (map.get(name) ?? 0) + qty);
+  }
+  return [...map.entries()]
+    .map(([nombre, kg]) => ({ nombre, kg: Math.round(kg * 1000) / 1000 }))
+    .sort((a, b) => b.kg - a.kg);
+}
+
+export function listClientesOptions(pedidos: Pedido[]) {
+  const map = new Map<string, string>();
+  for (const p of pedidos) {
+    const key = clienteKey(p);
+    if (!map.has(key)) map.set(key, p.cliente_nombre?.trim() || "Sin nombre");
+  }
+  return [...map.entries()]
+    .map(([key, nombre]) => ({ key, nombre }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+export function filterPedidosByCliente(pedidos: Pedido[], clienteKeyFilter: string | "all") {
+  if (!clienteKeyFilter || clienteKeyFilter === "all") return pedidos;
+  return pedidos.filter((p) => clienteKey(p) === clienteKeyFilter);
+}
+
+export { clienteKey };

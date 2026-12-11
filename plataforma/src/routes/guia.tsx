@@ -4,6 +4,7 @@ import { PageBody, PageHeader, Panel } from "@/components/common/page";
 import { requireRole } from "@/lib/queries";
 
 export const Route = createFileRoute("/guia")({
+  ssr: false,
   beforeLoad: async ({ context }) => {
     const me = await requireRole(context.queryClient, ["general", "comercial", "contable", "carnicero"]);
     return { me };

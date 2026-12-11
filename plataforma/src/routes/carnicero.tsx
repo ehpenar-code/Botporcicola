@@ -22,6 +22,7 @@ const HECHOS: PedidoStatus[] = [
 ];
 
 export const Route = createFileRoute("/carnicero")({
+  ssr: false,
   beforeLoad: async ({ context }) => {
     const me = await requireRole(context.queryClient, ["carnicero"]);
     return { me };
